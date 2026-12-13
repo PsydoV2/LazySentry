@@ -1,20 +1,24 @@
 // Fleet pulse (docs/CONCEPT.md 2.2): a single narrow strip on the dashboard
 // instead of a dedicated trends page — deliberately no permanent nav item.
-// The finding count and sustainability bar are live (computed from the same
-// `projects` list the dashboard grid already fetched); only the sparkline's
-// shape needs history, from the lightweight daily fleet snapshot. Clicking
-// "Open trends" is the only way to reach the fuller two-chart view.
+// Three small stats in the same language as the project overview's tiles:
+// vulnerabilities (with a 30-day sparkline), secrets, maintenance. The
+// counts are live (computed from the `projects` list the dashboard grid
+// already fetched); only the sparkline's shape needs history, from the
+// lightweight daily fleet snapshot. The whole strip opens the fuller
+// two-chart trends view.
 
 import { useQuery } from '@tanstack/react-query';
 import type { FleetTrendPoints, Project } from '@lazysentry/shared';
 import { sustainabilityStatusFor } from '@lazysentry/shared';
 import { api } from '../lib/api';
-import { linePath } from '../lib/stacked-area';
+import { sparklineAreaPath, sparklinePath } from '../lib/stacked-area';
 import type { Route } from '../lib/router';
-import { IconChevronRight, IconTrendingUp } from './icons';
+import { IconBug, IconChevronRight, IconClock, IconKey } from './icons';
 
-const SPARKLINE_WIDTH = 140;
-const SPARKLINE_HEIGHT = 36;
+const SPARKLINE_WIDTH = 120;
+const SPARKLINE_HEIGHT = 32;
+
+const SUSTAIN_ORDER = ['active', 'aging', 'stale', 'dead', 'unknown'] as const;
 
 const SUSTAIN_COLOR: Record<string, string> = {
   active: 'var(--signal-ok)',
@@ -37,104 +41,132 @@ export function FleetPulseStrip({
     staleTime: 60_000,
   });
 
-  const totalOpen = projects.reduce(
+  // --- vulnerabilities ---
+  const vulnCritical = projects.reduce((sum, p) => sum + p.countVulnCritical, 0);
+  const vulnOpen = projects.reduce(
     (sum, p) => sum + p.countVulnCritical + p.countVulnHigh + p.countVulnMedium + p.countVulnLow,
     0,
   );
-
   const points = trends.data?.points ?? [];
   const hasHistory = points.length >= 2;
-  const sparklineTotals = points.map(
+  const sparkline = points.map(
     (p) => p.countVulnCritical + p.countVulnHigh + p.countVulnMedium + p.countVulnLow,
   );
-  const delta = hasHistory ? totalOpen - sparklineTotals[0]! : null;
+  const delta = hasHistory ? vulnOpen - sparkline[0]! : null;
+  const vulnTone = vulnCritical > 0 ? 'critical' : vulnOpen > 0 ? 'high' : 'ok';
 
-  const sustainCounts: Record<string, number> = {
-    active: 0,
-    aging: 0,
-    stale: 0,
-    dead: 0,
-    unknown: 0,
-  };
+  // --- secrets ---
+  const secretsVerified = projects.reduce((sum, p) => sum + p.countSecretsVerified, 0);
+  const secretsOpen = projects.reduce(
+    (sum, p) => sum + p.countSecretsVerified + p.countSecretsUnknown,
+    0,
+  );
+  const secretsTone = secretsVerified > 0 ? 'critical' : secretsOpen > 0 ? 'medium' : 'ok';
+
+  // --- maintenance ---
+  const sustainCounts: Record<string, number> = { active: 0, aging: 0, stale: 0, dead: 0, unknown: 0 };
   for (const project of projects) {
     sustainCounts[sustainabilityStatusFor(project.lastCommitAt)]! += 1;
   }
   const sustainTotal = projects.length || 1;
-  const notableSustain = ['stale', 'dead']
-    .filter((status) => sustainCounts[status]! > 0)
+  const sustainSummary = SUSTAIN_ORDER.filter((status) => sustainCounts[status]! > 0)
     .map((status) => `${sustainCounts[status]} ${status}`)
-    .join(', ');
+    .join(' · ');
+  const atRisk = sustainCounts.stale! + sustainCounts.dead!;
 
   return (
-    <div className="fleet-pulse spotlight">
-      <div className="fleet-pulse-left">
-        <div className="fleet-pulse-block">
-          <span className="fleet-pulse-label">Fleet pulse</span>
-          <span className="fleet-pulse-sublabel">last 30 days</span>
-        </div>
-
-        <div className="fleet-pulse-block fleet-pulse-sparkline-block">
-          {hasHistory ? (
+    <button
+      type="button"
+      className="fleet-pulse spotlight"
+      onClick={() => navigate({ name: 'trends' })}
+      aria-label="Open fleet trends"
+    >
+      <span className={`fleet-stat pd-tone-${vulnTone}`}>
+        <span className="fleet-stat-label">
+          <span className="fleet-stat-icon">
+            <IconBug />
+          </span>
+          Vulnerabilities
+        </span>
+        <span className="fleet-stat-row">
+          <span className="fleet-stat-value">{vulnOpen}</span>
+          {delta !== null && (
+            <span
+              className={`fleet-stat-delta ${delta < 0 ? 'is-down' : delta > 0 ? 'is-up' : ''}`}
+              title="Change over the last 30 days"
+            >
+              {delta > 0 ? '↑' : delta < 0 ? '↓' : '±'}
+              {Math.abs(delta)} in 30d
+            </span>
+          )}
+          {hasHistory && (
             <svg
+              className="fleet-sparkline"
               width={SPARKLINE_WIDTH}
               height={SPARKLINE_HEIGHT}
               viewBox={`0 0 ${SPARKLINE_WIDTH} ${SPARKLINE_HEIGHT}`}
-              role="img"
-              aria-label={`${totalOpen} open findings fleet-wide`}
+              aria-hidden="true"
             >
-              <polyline
+              <path className="fleet-sparkline-area" d={sparklineAreaPath(sparkline, SPARKLINE_WIDTH, SPARKLINE_HEIGHT)} />
+              <path
                 className="fleet-sparkline-line"
                 pathLength={1}
-                points={linePath(sparklineTotals, SPARKLINE_WIDTH, SPARKLINE_HEIGHT)}
-                fill="none"
-                stroke="var(--signal-critical)"
-                strokeWidth={1.6}
+                d={sparklinePath(sparkline, SPARKLINE_WIDTH, SPARKLINE_HEIGHT)}
               />
             </svg>
-          ) : (
-            <span className="subtle">Collecting trend data…</span>
           )}
-          <div className="fleet-pulse-count">
-            <strong>
-              {totalOpen} open finding{totalOpen === 1 ? '' : 's'}
-            </strong>
-            {delta !== null && (
-              <span className={delta <= 0 ? 'fleet-pulse-delta-down' : 'fleet-pulse-delta-up'}>
-                {delta > 0 ? '+' : ''}
-                {delta} this month
-              </span>
-            )}
-          </div>
-        </div>
+        </span>
+        <span className="fleet-stat-detail">
+          {vulnOpen === 0
+            ? 'None open'
+            : vulnCritical > 0
+              ? `${vulnCritical} critical`
+              : 'No critical'}
+          {!hasHistory && ' · collecting trend data'}
+        </span>
+      </span>
 
-        <div className="fleet-pulse-divider" aria-hidden="true" />
+      <span className="fleet-pulse-divider" aria-hidden="true" />
 
-        <div className="fleet-pulse-block fleet-pulse-sustain-block">
-          <div className="fleet-pulse-sustain-bar">
-            {Object.entries(sustainCounts)
-              .filter(([, count]) => count > 0)
-              .map(([status, count]) => (
-                <span
-                  key={status}
-                  style={{ width: `${(count / sustainTotal) * 100}%`, background: SUSTAIN_COLOR[status] }}
-                />
-              ))}
-          </div>
-          <span className="subtle">{notableSustain || 'All active'}</span>
-        </div>
-      </div>
+      <span className={`fleet-stat pd-tone-${secretsTone}`}>
+        <span className="fleet-stat-label">
+          <span className="fleet-stat-icon">
+            <IconKey />
+          </span>
+          Secrets
+        </span>
+        <span className="fleet-stat-row">
+          <span className="fleet-stat-value">{secretsOpen}</span>
+        </span>
+        <span className="fleet-stat-detail">
+          {secretsOpen === 0 ? 'None open' : `${secretsVerified} verified active`}
+        </span>
+      </span>
 
-      <div className="fleet-pulse-right">
-        <button
-          type="button"
-          className="fleet-pulse-link"
-          onClick={() => navigate({ name: 'trends' })}
-        >
-          <IconTrendingUp />
-          Open trends
-          <IconChevronRight />
-        </button>
-      </div>
-    </div>
+      <span className="fleet-pulse-divider" aria-hidden="true" />
+
+      <span className={`fleet-stat fleet-stat-wide pd-tone-${atRisk > 0 ? 'medium' : 'ok'}`}>
+        <span className="fleet-stat-label">
+          <span className="fleet-stat-icon">
+            <IconClock />
+          </span>
+          Maintenance
+        </span>
+        <span className="fleet-sustain-bar" aria-hidden="true">
+          {SUSTAIN_ORDER.filter((status) => sustainCounts[status]! > 0).map((status) => (
+            <span
+              key={status}
+              style={{ flexGrow: sustainCounts[status]! / sustainTotal, background: SUSTAIN_COLOR[status] }}
+            />
+          ))}
+        </span>
+        <span className="fleet-stat-detail">{sustainSummary || 'No projects'}</span>
+      </span>
+
+      <span className="fleet-pulse-open" aria-hidden="true">
+        Trends
+        <IconChevronRight />
+      </span>
+    </button>
   );
 }
