@@ -15,7 +15,8 @@ import { ImportDialog } from '../components/ImportDialog';
 import { ProjectCard } from '../components/ProjectCard';
 import { SectionHeader } from '../components/SectionHeader';
 import { UpdateBanner } from '../components/UpdateBanner';
-import { IconFolder, IconPin, IconPlus, IconSearch } from '../components/icons';
+import { IconTile } from '../components/IconTile';
+import { IconBug, IconFolder, IconKey, IconPackage, IconPin, IconPlus, IconSearch } from '../components/icons';
 import { api } from '../lib/api';
 import { sortByUrgency } from '../lib/card-state';
 import { useDashboardDnd } from '../lib/dashboard-dnd';
@@ -189,7 +190,7 @@ export function Dashboard({
           </button>
           <button
             type="button"
-            className="btn-text-icon"
+            className="btn-primary dashboard-import-btn"
             onClick={() => setImporting(true)}
           >
             <IconPlus />
@@ -198,7 +199,7 @@ export function Dashboard({
         </div>
       </div>
 
-      {isLoading && <p className="muted">Loading…</p>}
+      {isLoading && <DashboardSkeleton />}
 
       {!isLoading && allProjects.length > 0 && (
         <div
@@ -213,14 +214,39 @@ export function Dashboard({
       )}
 
       {isEmpty && (
-        <div className="tab-empty-state dashboard-empty-state enter">
-          <span className="tab-empty-state-icon dashboard-empty-state-icon" aria-hidden="true">
+        <section className="dashboard-empty enter">
+          <IconTile size="lg" tone="accent">
             <IconFolder />
-          </span>
-          <p className="tab-empty-state-text dashboard-empty-state-text muted">
-            No projects yet. Import your first repository to get started.
-          </p>
-        </div>
+          </IconTile>
+          <div className="dashboard-empty-text">
+            <h2>No projects yet</h2>
+            <p>
+              Import a repository from a connected account and LazySentry scans it right away.
+            </p>
+          </div>
+          <ul className="dashboard-empty-points">
+            <li>
+              <IconBug />
+              Vulnerable dependencies
+            </li>
+            <li>
+              <IconKey />
+              Leaked secrets
+            </li>
+            <li>
+              <IconPackage />
+              Outdated packages
+            </li>
+          </ul>
+          <button
+            type="button"
+            className="btn-primary dashboard-import-btn"
+            onClick={() => setImporting(true)}
+          >
+            <IconPlus />
+            Import your first repository
+          </button>
+        </section>
       )}
 
       {!isLoading && allProjects.length > 0 && (
@@ -236,6 +262,7 @@ export function Dashboard({
                 <div className="dashboard-group-header">
                   <IconPin className="dashboard-group-icon" />
                   <span className="dashboard-group-title">Pinned</span>
+                  <span className="dashboard-group-count">{groups.pinned.length}</span>
                 </div>
               }
             />
@@ -282,6 +309,7 @@ export function Dashboard({
               organized ? (
                 <div className="dashboard-group-header">
                   <span className="dashboard-group-title">Other projects</span>
+                  <span className="dashboard-group-count">{groups.rest.length}</span>
                 </div>
               ) : undefined
             }
@@ -296,5 +324,35 @@ export function Dashboard({
         <ImportDialog onClose={() => setImporting(false)} navigate={navigate} />
       )}
     </main>
+  );
+}
+
+/** Placeholder pulse strip and cards while the project list loads — same
+ * footprint as the real thing, so nothing jumps when the data lands. */
+function DashboardSkeleton() {
+  return (
+    <div className="dashboard-skeleton" aria-busy="true" aria-label="Loading projects">
+      <div className="dashboard-skeleton-pulse">
+        <span className="skeleton" style={{ width: 120, height: 12 }} />
+        <span className="skeleton" style={{ width: 220, height: 12 }} />
+      </div>
+      <div className="dashboard-skeleton-grid">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className="dashboard-skeleton-card" style={{ '--i': index } as CSSProperties}>
+            <span className="dashboard-skeleton-row">
+              <span className="skeleton" style={{ width: 32, height: 32, borderRadius: 8 }} />
+              <span className="dashboard-skeleton-lines">
+                <span className="skeleton" style={{ width: '55%', height: 12 }} />
+                <span className="skeleton" style={{ width: '35%', height: 10 }} />
+              </span>
+            </span>
+            <span className="dashboard-skeleton-row">
+              <span className="skeleton" style={{ width: 64, height: 18, borderRadius: 999 }} />
+              <span className="skeleton" style={{ width: 52, height: 18, borderRadius: 999 }} />
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -110,7 +110,7 @@ export function SectionHeader({
         </button>
       )}
 
-      <span className="section-count subtle">{count}</span>
+      <span className="dashboard-group-count">{count}</span>
 
       <button
         type="button"

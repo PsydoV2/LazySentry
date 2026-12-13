@@ -695,18 +695,6 @@ button:disabled {
 /* Bold text + icon, no button chrome — for the one action that sits in a
    fixed spot in the page header rather than competing for attention as a
    filled button. */
-.btn-text-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  color: var(--text);
-  font-weight: 600;
-}
-.btn-text-icon:hover:not(:disabled) {
-  background: var(--bg);
-}
-
 /* ---------- messages ---------- */
 
 .notice {
@@ -846,22 +834,6 @@ button:disabled {
 /* The dashboard's empty state has no CTA of its own (Import lives in the
    header), so it gets more visual weight than the icon used inside a
    project tab. */
-.dashboard-empty-state-icon svg {
-  width: 198px;
-  height: 198px;
-}
-
-.dashboard-empty-state {
-  gap: var(--space-1);
-}
-
-.tab-empty-state-text.dashboard-empty-state-text {
-  color: var(--border-strong);
-  font-size: 16px;
-  font-weight: 400;
-  letter-spacing: 0.01em;
-}
-
 .tab-loading-spinner {
   width: 40px;
   height: 40px;
@@ -1850,10 +1822,6 @@ button:disabled {
   padding: 3px 6px;
   font-size: 12.5px;
   font-weight: 600;
-}
-
-.section-count {
-  font-size: 11px;
 }
 
 .section-delete-btn {
@@ -6006,11 +5974,11 @@ input[type="search"] {
 
 /* Icons inside buttons answer the hover too: a plus turns, an arrow nudges
    toward where it leads, a brand mark tilts. */
-.btn-text-icon svg {
+.dashboard-import-btn svg {
   transition: transform var(--dur) var(--ease-spring);
 }
 
-.btn-text-icon:hover:not(:disabled) svg {
+.dashboard-import-btn:hover:not(:disabled) svg {
   transform: rotate(90deg);
 }
 
@@ -6080,7 +6048,6 @@ input[type="search"] {
     .btn-danger,
     .btn-suppress,
     .btn-quiet,
-    .btn-text-icon,
     .btn-icon-only,
     .icon-btn,
     .card-icon-btn,
@@ -6376,7 +6343,7 @@ input[type="search"] {
     background-color var(--dur-fast);
 }
 
-.dashboard-empty-state-icon svg {
+.dashboard-empty .icon-tile {
   animation: float-soft 6s ease-in-out infinite;
 }
 
@@ -6426,7 +6393,7 @@ input[type="search"] {
   }
 
   .scan-btn-busy::after,
-  .dashboard-empty-state-icon svg {
+  .dashboard-empty .icon-tile {
     animation: none;
   }
 
@@ -6435,3 +6402,215 @@ input[type="search"] {
     transform: none;
   }
 }
+
+/* ---------- dashboard polish: header actions, groups, empty & loading ---------- */
+
+.dashboard-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 14px;
+}
+
+.dashboard-import-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.fleet-search-trigger {
+  height: 36px;
+  box-sizing: border-box;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Count badge shared by Pinned, every section and Other projects. */
+.dashboard-group-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-subtle) 14%, transparent);
+  color: var(--text-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-group-header {
+  padding: 4px 6px;
+}
+
+/* -- empty dashboard -- */
+
+.dashboard-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: min(580px, 100%);
+  margin: var(--space-7) auto 0;
+  padding: 40px 32px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 16px;
+  background:
+    radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+    var(--surface);
+  text-align: center;
+}
+
+.dashboard-empty .icon-tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+
+.dashboard-empty .icon-tile svg {
+  width: 24px;
+  height: 24px;
+}
+
+.dashboard-empty-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dashboard-empty-text h2 {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.dashboard-empty-text p {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dashboard-empty-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-empty-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.dashboard-empty-points svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.dashboard-empty .dashboard-import-btn {
+  height: 40px;
+  margin-top: var(--space-2);
+  padding: 0 18px;
+}
+
+/* -- loading skeleton -- */
+
+.dashboard-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.dashboard-skeleton-pulse {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 64px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.dashboard-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-4);
+}
+
+.dashboard-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 108px;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  animation: fade-in var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.dashboard-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dashboard-skeleton-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* -- app sidebar: same rail language as the modal sidebars -- */
+
+.sidebar {
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+}
+
+.sidebar-nav-item {
+  border: 1px solid transparent;
+  padding: 7px 10px;
+}
+
+.sidebar.is-collapsed .sidebar-nav-item {
+  padding: 7px;
+}
+
+.sidebar-nav-item:hover:not(.is-active) {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.sidebar-nav-item.is-active {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+}
+
+.sidebar-nav-item.is-active svg {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-skeleton-card {
+    animation: none;
+  }
+}
+
