@@ -5,10 +5,19 @@ import type { Project } from '@lazysentry/shared';
 import { api, ApiError, type Scan } from '../lib/api';
 import { formatDateTime, formatDuration, relativeTime, shortSha } from '../lib/format';
 import { scanNotes } from '../lib/scan-messages';
+import { useSubprojects } from '../lib/subprojects';
+import { SubprojectsCard } from './SubprojectsCard';
 import { SustainabilityBadge } from './SustainabilityBadge';
 
-export function OverviewTab({ project }: { project: Project }) {
+export function OverviewTab({
+  project,
+  onOpenSubproject,
+}: {
+  project: Project;
+  onOpenSubproject: (path: string, tab: 'dependencies' | 'secrets') => void;
+}) {
   const queryClient = useQueryClient();
+  const subprojects = useSubprojects(project.id);
 
   const scans = useQuery({
     queryKey: ['project', project.id, 'scans'],
@@ -80,6 +89,12 @@ export function OverviewTab({ project }: { project: Project }) {
             </p>
           ))}
       </div>
+
+      {/* Only for monorepos — a single lockfile directory is just "the
+          project", a list of one would add nothing. */}
+      {subprojects.data && subprojects.data.length > 1 && (
+        <SubprojectsCard subprojects={subprojects.data} onOpen={onOpenSubproject} />
+      )}
 
       <div className="stack">
         <h2>Scan history</h2>

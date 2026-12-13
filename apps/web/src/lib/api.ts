@@ -98,6 +98,7 @@ export type {
   ScanStatus,
   ScannerStatus,
   Secret,
+  Subproject,
   SectionCreate,
   SectionReorder,
   SectionUpdate,

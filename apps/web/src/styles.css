@@ -386,6 +386,88 @@ a:hover {
   margin: var(--space-4) 0;
 }
 
+/* ---------- icon tile (components/IconTile.tsx) ----------
+   The single container for an icon that stands for a thing (repository,
+   account, channel, user, sub-project): rounded square on the page
+   background, muted glyph — the dashboard card's look, used everywhere.
+   Hovering the row/card it sits in tints it with the accent (or the card's
+   status color via --spot). */
+
+.icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+  transition:
+    transform var(--dur) var(--ease-spring),
+    color var(--dur-fast),
+    background-color var(--dur-fast),
+    border-color var(--dur-fast);
+}
+
+.icon-tile svg {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-tile-sm {
+  width: 22px;
+  height: 22px;
+  border-radius: calc(var(--radius) - 2px);
+}
+
+.icon-tile-sm svg {
+  width: 13px;
+  height: 13px;
+}
+
+.icon-tile-lg {
+  width: 36px;
+  height: 36px;
+}
+
+.icon-tile-lg svg {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-tile-accent {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.icon-tile-dashed {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-subtle);
+}
+
+.project-card:hover .icon-tile {
+  color: var(--spot, var(--accent));
+  background: color-mix(in srgb, var(--spot, var(--accent)) 10%, var(--bg));
+  transform: scale(1.06) rotate(-4deg);
+}
+
+.subproject-row:hover .icon-tile,
+.account-sidebar-item:hover:not(.is-active) .icon-tile:not(.icon-tile-dashed) {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.subproject-row:hover .icon-tile {
+  transform: scale(1.06) rotate(-4deg);
+}
+
+.account-sidebar-add:hover .icon-tile-dashed {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* ---------- typography helpers ---------- */
 
 .muted {
@@ -915,28 +997,8 @@ button:disabled {
   color: var(--text-subtle);
 }
 
-.account-sidebar-add .account-avatar {
-  background: transparent;
-  border: 1px dashed var(--border-strong);
-  color: var(--text-subtle);
-}
 
-.account-avatar {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--border-strong);
-  color: var(--surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 
-.account-avatar svg {
-  width: 12px;
-  height: 12px;
-}
 
 .account-name {
   font-weight: 600;
@@ -1107,22 +1169,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-.modal-sidebar-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius);
-  flex-shrink: 0;
-  background: var(--accent-subtle);
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
-.modal-sidebar-avatar svg {
-  width: 18px;
-  height: 18px;
-}
 
 .modal-nav {
   display: flex;
@@ -1496,17 +1543,6 @@ button:disabled {
   min-width: 0;
 }
 
-.project-card-repo-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text-muted);
-}
 
 .project-card-repo-text {
   display: flex;
@@ -2791,6 +2827,864 @@ button:disabled {
   flex-shrink: 0;
 }
 
+/* ---------- notification message editor (NotificationTemplateEditor) ----------
+   Event picker → template panel | preview panel → floating save bar. Both
+   panels share one frame (head / body / foot) so they read as a pair. */
+
+.tpl-card {
+  position: relative;
+  container-type: inline-size;
+}
+
+/* Side by side as long as each half has room for a real message; a
+   container query, so a scrollbar appearing can't flip the layout. */
+@container (max-width: 540px) {
+  .tpl-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* -- event picker: two selectable tiles -- */
+
+.tpl-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+
+.tpl-event {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+}
+
+.tpl-event:hover:not(.is-active) {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+}
+
+.tpl-event.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-subtle) 55%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.tpl-event-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.tpl-event.is-active .tpl-event-icon-findings {
+  background: var(--accent);
+  color: #fff;
+}
+
+.tpl-event.is-active .tpl-event-icon-scan_failed {
+  background: var(--signal-high);
+  color: #fff;
+}
+
+.tpl-event-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tpl-event-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.tpl-event-desc {
+  color: var(--text-subtle);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.tpl-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-subtle);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.tpl-badge-custom {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.tpl-badge-unsaved {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  box-shadow: inset 0 0 0 1px var(--warning-border);
+  animation: pop-in 320ms var(--ease-spring);
+}
+
+/* -- workbench: template | preview -- */
+
+.tpl-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.tpl-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+}
+
+.tpl-panel:has(.tpl-input:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.tpl-panel-head,
+.tpl-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 42px;
+  padding: 6px 8px 6px 12px;
+}
+
+.tpl-panel-head {
+  border-bottom: 1px solid var(--border);
+}
+
+.tpl-panel-foot {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 40%, var(--surface));
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.tpl-panel-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+/* -- toolbar -- */
+
+.tpl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tpl-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.tpl-tool:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.tpl-tool.is-active {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.tpl-tool:active {
+  transform: scale(0.94);
+  transition-duration: 80ms;
+}
+
+.tpl-tool-wide {
+  padding: 0 10px 0 8px;
+}
+
+/* -- variable menu -- */
+
+.tpl-menu-anchor {
+  position: relative;
+}
+
+.tpl-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 340px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  transform-origin: top right;
+  animation: tpl-menu-in var(--dur) var(--ease-out);
+}
+
+@keyframes tpl-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.tpl-menu-group + .tpl-menu-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.tpl-menu-label {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.tpl-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tpl-menu-item:hover,
+.tpl-menu-item:focus-visible {
+  background: var(--accent-subtle);
+  outline: none;
+}
+
+.tpl-menu-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tpl-menu-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tpl-menu-desc {
+  font-size: 11.5px;
+  color: var(--text-subtle);
+}
+
+.tpl-menu-sample {
+  max-width: 130px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.tpl-menu-item:hover .tpl-menu-sample {
+  background: var(--surface);
+}
+
+/* -- the field: a transparent textarea over a highlighted mirror. Both
+   share .tpl-text so every glyph sits in exactly the same place; the
+   mirror sizes the cell, so the field grows with its content. -- */
+
+.tpl-field {
+  display: grid;
+  flex: 1;
+  min-height: 180px;
+}
+
+.tpl-text {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.tpl-highlight {
+  color: var(--text);
+  pointer-events: none;
+}
+
+.tpl-input {
+  width: 100%;
+  height: 100%;
+  min-height: 180px;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  outline: none;
+}
+
+.tpl-input::placeholder {
+  color: var(--text-subtle);
+}
+
+.tpl-input::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: transparent;
+}
+
+/* No padding or border on tokens — that would shift every glyph after
+   them; the box-shadow paints a halo without taking up space. */
+.tpl-token {
+  border-radius: 3px;
+  background: var(--accent-subtle);
+  box-shadow: 0 0 0 1.5px var(--accent-subtle);
+  color: var(--accent);
+}
+
+.tpl-token.is-unknown {
+  background: var(--warning-bg);
+  box-shadow: 0 0 0 1.5px var(--warning-bg);
+  color: var(--warning-text);
+  text-decoration: underline wavy color-mix(in srgb, var(--signal-high) 70%, transparent);
+  text-underline-offset: 3px;
+}
+
+/* -- footers -- */
+
+.tpl-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.tpl-hint svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.tpl-hint-warn {
+  color: var(--warning-text);
+}
+
+.tpl-hint kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.tpl-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  animation: fade-in var(--dur) var(--ease-out);
+}
+
+.tpl-link:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.tpl-link svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* -- preview panel -- */
+
+.tpl-platforms {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.tpl-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.tpl-platform svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Only the active platform spells out its name — keeps the header to one
+   line in a narrow column; the others still have a tooltip. */
+.tpl-platform:not(.is-active) .tpl-platform-label {
+  display: none;
+}
+
+.tpl-platform:hover:not(.is-active) {
+  color: var(--text);
+}
+
+.tpl-platform.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.tpl-count {
+  color: var(--text-subtle);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color var(--dur-fast);
+}
+
+.tpl-count.is-over {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+/* A recessed, dotted "stage" so the message reads as sitting in a client. */
+.tpl-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  padding: var(--space-3);
+  background:
+    radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, var(--text) 7%, transparent) 1px,
+        transparent 0
+      )
+      0 0 / 14px 14px,
+    color-mix(in srgb, var(--bg) 60%, var(--surface));
+}
+
+.tpl-message {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 6px 16px -10px rgb(0 0 0 / 25%);
+  animation: tpl-message-in var(--dur) var(--ease-out);
+}
+
+@keyframes tpl-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.tpl-message-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.tpl-message-slack .tpl-message-avatar {
+  border-radius: var(--radius);
+}
+
+.tpl-message-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.tpl-message-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.tpl-message-badge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 15px;
+}
+
+.tpl-message-slack .tpl-message-badge {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.tpl-message-time {
+  color: var(--text-subtle);
+  font-size: 11px;
+}
+
+.tpl-message-body {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tpl-message-json {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tpl-message-json pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.tpl-json-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.tpl-json-method {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--signal-ok) 16%, transparent);
+  color: color-mix(in srgb, var(--signal-ok) 75%, var(--text));
+  font-weight: 700;
+}
+
+/* -- send test -- */
+
+.tpl-test {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tpl-test .select-trigger {
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+
+.tpl-test-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.tpl-test-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.tpl-test-btn.is-sent {
+  border-color: color-mix(in srgb, var(--signal-ok) 45%, var(--border));
+  color: color-mix(in srgb, var(--signal-ok) 70%, var(--text));
+}
+
+.tpl-test-btn.is-sent svg {
+  animation: pop-in 320ms var(--ease-spring);
+}
+
+/* -- save bar: floats at the bottom of the scrolling settings pane -- */
+
+.tpl-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-float);
+  animation: tpl-savebar-in var(--dur) var(--ease-spring);
+}
+
+@keyframes tpl-savebar-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.tpl-savebar.is-saved {
+  justify-content: center;
+  padding: 10px 14px;
+  color: color-mix(in srgb, var(--signal-ok) 70%, var(--text));
+}
+
+.tpl-savebar-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.tpl-savebar-text svg {
+  width: 15px;
+  height: 15px;
+}
+
+.tpl-savebar-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--signal-high);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal-high) 22%, transparent);
+}
+
+.tpl-savebar-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tpl-menu,
+  .tpl-message,
+  .tpl-savebar,
+  .tpl-badge-unsaved,
+  .tpl-link,
+  .tpl-test-btn.is-sent svg {
+    animation: none;
+  }
+}
+
+/* ---------- monorepo sub-projects ----------
+   Overview's "Projects in this repository" list, the folder chip on
+   secrets, and the "N projects" hint on a dashboard card. */
+
+.subproject-row {
+  gap: var(--space-3);
+  padding: 0 var(--space-4) 0 0;
+  animation: enter-up var(--dur) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 40ms);
+}
+
+.subproject-row:hover {
+  background: var(--bg);
+}
+
+.subproject-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.subproject-main:focus-visible {
+  outline-offset: -2px;
+}
+
+
+
+
+.subproject-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.subproject-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+  max-width: 55%;
+}
+
+.subproject-secrets-btn {
+  border: 0;
+  cursor: pointer;
+}
+
+.subproject-secrets-btn:hover {
+  background: color-mix(in srgb, var(--signal-critical) 58%, transparent);
+}
+
+.subproject-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--text-subtle);
+  transition:
+    transform var(--dur) var(--ease-out),
+    color var(--dur-fast);
+}
+
+.subproject-row:hover .subproject-chevron {
+  color: var(--accent);
+  transform: translateX(3px);
+}
+
+.subproject-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: var(--space-2);
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  vertical-align: 1px;
+}
+
+.subproject-chip svg {
+  width: 11px;
+  height: 11px;
+}
+
+.project-card-subprojects {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-weight: 500;
+  transition:
+    color var(--dur-fast),
+    background-color var(--dur-fast);
+}
+
+.project-card-subprojects svg {
+  width: 12px;
+  height: 12px;
+}
+
+.project-card:hover .project-card-subprojects {
+  color: var(--spot, var(--accent));
+  background: color-mix(in srgb, var(--spot, var(--accent)) 10%, var(--bg));
+}
+
 /* =====================================================================
    Motion & micro-interactions
    ---------------------------------------------------------------------
@@ -3253,18 +4147,7 @@ input[type="search"] {
   transition-duration: 80ms;
 }
 
-.project-card-repo-icon {
-  transition:
-    transform var(--dur) var(--ease-spring),
-    color var(--dur-fast),
-    background-color var(--dur-fast);
-}
 
-.project-card:hover .project-card-repo-icon {
-  color: var(--spot, var(--accent));
-  background: color-mix(in srgb, var(--spot, var(--accent)) 10%, var(--bg));
-  transform: scale(1.06) rotate(-4deg);
-}
 
 .project-card-pin-badge {
   animation: pop-in 360ms var(--ease-spring) backwards;

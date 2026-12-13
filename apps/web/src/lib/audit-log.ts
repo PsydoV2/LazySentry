@@ -22,6 +22,7 @@ const ACTION_LABEL: Record<AuditLogAction, string> = {
   'settings.update': 'Changed settings',
   'notification_channel.create': 'Added notification channel',
   'notification_channel.delete': 'Removed notification channel',
+  'notification_channel.test': 'Sent test notification',
 };
 
 export function auditLogActionLabel(action: AuditLogAction): string {
@@ -109,6 +110,7 @@ export function auditLogDetail(entry: AuditLogEntry): string | null {
       return typeof meta.fullName === 'string' ? meta.fullName : null;
     case 'notification_channel.create':
     case 'notification_channel.delete':
+    case 'notification_channel.test':
       return typeof meta.platform === 'string'
         ? String(meta.label ?? meta.platform)
         : null;

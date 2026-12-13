@@ -8,6 +8,12 @@ import { EmptyState } from './EmptyState';
 import { Select } from './Select';
 import { api, type PackageEntry, type Project, type Vulnerability } from '../lib/api';
 import {
+  indexVulnerabilities,
+  subprojectLabel,
+  subprojectOptions,
+  useSubprojects,
+} from '../lib/subprojects';
+import {
   IconAlertTriangle,
   IconBug,
   IconChevronDown,
@@ -43,7 +49,17 @@ const SEVERITY_PILL: Record<Vulnerability['severity'], string> = {
   unknown: 'pill-neutral',
 };
 
-export function DependenciesTab({ project }: { project: Project }) {
+export function DependenciesTab({
+  project,
+  subproject,
+  onSubprojectChange,
+}: {
+  project: Project;
+  /** Sub-project filter, '' for all — owned by ProjectDetail so it carries
+   * across tabs and the Overview's sub-project list can set it. */
+  subproject: string;
+  onSubprojectChange: (path: string) => void;
+}) {
   const projectId = project.id;
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -76,18 +92,27 @@ export function DependenciesTab({ project }: { project: Project }) {
       api.get<Vulnerability[]>(`/api/projects/${projectId}/vulnerabilities`),
   });
 
-  const vulnsByPackage = useMemo(() => {
-    const map = new Map<string, Vulnerability[]>();
-    for (const vuln of vulnerabilities.data ?? []) {
-      if (vuln.status !== 'open') continue;
-      if (!showSuppressed && vuln.suppressedAt !== null) continue;
-      const key = `${vuln.packageEcosystem ?? ''}::${vuln.packageName ?? ''}`;
-      const list = map.get(key) ?? [];
-      list.push(vuln);
-      map.set(key, list);
-    }
-    return map;
-  }, [vulnerabilities.data, showSuppressed]);
+  const subprojects = useSubprojects(projectId);
+  const isMonorepo = (subprojects.data?.length ?? 0) > 1;
+
+  const vulnsFor = useMemo(
+    () =>
+      indexVulnerabilities(
+        (vulnerabilities.data ?? []).filter(
+          (vuln) =>
+            vuln.status === 'open' && (showSuppressed || vuln.suppressedAt === null),
+        ),
+      ),
+    [vulnerabilities.data, showSuppressed],
+  );
+
+  /** The inventory narrowed to the selected sub-project — the summary line
+   * and the critical notice describe what is on screen, not the whole repo. */
+  const scopedPackages = useMemo(
+    () =>
+      (packages.data ?? []).filter((pkg) => !subproject || pkg.subproject === subproject),
+    [packages.data, subproject],
+  );
 
   const ecosystems = useMemo(
     () => [...new Set((packages.data ?? []).map((pkg) => pkg.ecosystem))].sort(),
@@ -95,13 +120,13 @@ export function DependenciesTab({ project }: { project: Project }) {
   );
 
   const rows = useMemo(() => {
-    const filtered = (packages.data ?? []).filter((pkg) => {
+    const filtered = scopedPackages.filter((pkg) => {
       if (directOnly && !pkg.isDirect) return false;
       if (ecosystem && pkg.ecosystem !== ecosystem) return false;
       if (search && !pkg.name.toLowerCase().includes(search.toLowerCase())) {
         return false;
       }
-      if (vulnerableOnly && (vulnsByPackage.get(`${pkg.ecosystem}::${pkg.name}`)?.length ?? 0) === 0) {
+      if (vulnerableOnly && vulnsFor(pkg).length === 0) {
         return false;
       }
       return true;
@@ -111,11 +136,11 @@ export function DependenciesTab({ project }: { project: Project }) {
         return updateRank(b.updateType) - updateRank(a.updateType);
       }
       if (sortKey === 'vulnerabilities') {
-        return vulnRank(b, vulnsByPackage) - vulnRank(a, vulnsByPackage);
+        return vulnRank(vulnsFor(b)) - vulnRank(vulnsFor(a));
       }
       return String(a[sortKey]).localeCompare(String(b[sortKey]));
     });
-  }, [packages.data, directOnly, ecosystem, search, vulnerableOnly, vulnsByPackage, sortKey]);
+  }, [scopedPackages, directOnly, ecosystem, search, vulnerableOnly, vulnsFor, sortKey]);
 
   if (packages.isLoading) return <p className="muted">Loading…</p>;
 
@@ -145,17 +170,15 @@ export function DependenciesTab({ project }: { project: Project }) {
     );
   }
 
-  const filtersActive = search !== '' || ecosystem !== '' || directOnly || vulnerableOnly;
-  const directCount = (packages.data ?? []).filter((pkg) => pkg.isDirect).length;
-  const outdatedCount = (packages.data ?? []).filter(
+  const filtersActive =
+    search !== '' || ecosystem !== '' || subproject !== '' || directOnly || vulnerableOnly;
+  const directCount = scopedPackages.filter((pkg) => pkg.isDirect).length;
+  const outdatedCount = scopedPackages.filter(
     (pkg) => pkg.updateType !== 'none' && pkg.updateType !== 'unknown',
   ).length;
-  const vulnerablePackages = (packages.data ?? []).filter(
-    (pkg) => (vulnsByPackage.get(`${pkg.ecosystem}::${pkg.name}`)?.length ?? 0) > 0,
-  );
+  const vulnerablePackages = scopedPackages.filter((pkg) => vulnsFor(pkg).length > 0);
   const criticalPackageCount = vulnerablePackages.filter(
-    (pkg) =>
-      highestSeverity(vulnsByPackage.get(`${pkg.ecosystem}::${pkg.name}`) ?? []) === 'critical',
+    (pkg) => highestSeverity(vulnsFor(pkg)) === 'critical',
   ).length;
 
   return (
@@ -163,11 +186,19 @@ export function DependenciesTab({ project }: { project: Project }) {
       {criticalPackageCount > 0 && (
         <p className="notice notice-error">
           {criticalPackageCount} package{criticalPackageCount === 1 ? '' : 's'} affected by a
-          critical vulnerability.
+          critical vulnerability{subproject ? ` in ${subprojectLabel(subproject)}` : ''}.
         </p>
       )}
 
       <div className="filter-bar">
+        {isMonorepo && subprojects.data && (
+          <Select
+            value={subproject}
+            ariaLabel="Filter by project"
+            options={subprojectOptions(subprojects.data)}
+            onChange={onSubprojectChange}
+          />
+        )}
         <input
           type="search"
           placeholder="Filter by package name…"
@@ -233,6 +264,7 @@ export function DependenciesTab({ project }: { project: Project }) {
             onClick={() => {
               setSearch('');
               setEcosystem('');
+              onSubprojectChange('');
               setDirectOnly(false);
               setVulnerableOnly(false);
             }}
@@ -281,8 +313,7 @@ export function DependenciesTab({ project }: { project: Project }) {
           </div>
 
           {rows.map((pkg) => {
-            const key = `${pkg.ecosystem}::${pkg.name}`;
-            const vulns = vulnsByPackage.get(key) ?? [];
+            const vulns = vulnsFor(pkg);
             const isExpanded = expanded === pkg.id;
             return (
               <div key={pkg.id}>
@@ -362,6 +393,11 @@ export function DependenciesTab({ project }: { project: Project }) {
                             {vuln.fixedVersion
                               ? `Fixed in ${vuln.fixedVersion}`
                               : 'No fixed version published yet'}
+                            {isMonorepo && vuln.subprojects.length > 1 &&
+                              ` · also in ${vuln.subprojects
+                                .filter((path) => path !== pkg.subproject)
+                                .map(subprojectLabel)
+                                .join(', ')}`}
                           </span>
                         </div>
                         <button
@@ -428,8 +464,7 @@ const SEVERITY_WEIGHT: Record<Vulnerability['severity'], number> = {
 
 /** Worst severity first, then vulnerability count — so sorting the column
  * surfaces the packages that most need attention. */
-function vulnRank(pkg: PackageEntry, vulnsByPackage: Map<string, Vulnerability[]>): number {
-  const vulns = vulnsByPackage.get(`${pkg.ecosystem}::${pkg.name}`) ?? [];
+function vulnRank(vulns: Vulnerability[]): number {
   if (vulns.length === 0) return 0;
   return SEVERITY_WEIGHT[highestSeverity(vulns)] * 1000 + vulns.length;
 }

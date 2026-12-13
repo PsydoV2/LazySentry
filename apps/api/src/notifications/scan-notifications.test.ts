@@ -12,13 +12,17 @@ const { closeDb, db, runMigrations } = await import('../db/client.js');
 const { notificationChannels, projects, vulnerabilities } = await import('../db/schema.js');
 const { createNotificationChannel } = await import('./channels.js');
 const { notifyScanResult } = await import('./scan-notifications.js');
+const { setNotificationTemplate } = await import('../settings/app-settings.js');
+const { scans, settings } = await import('../db/schema.js');
 
 beforeAll(() => {
   runMigrations();
 });
 
 beforeEach(() => {
+  db.delete(settings).run();
   db.delete(vulnerabilities).run();
+  db.delete(scans).run();
   db.delete(projects).run();
   db.delete(notificationChannels).run();
 });
@@ -125,6 +129,57 @@ describe('notifyScanResult', () => {
     const [, init] = fetchSpy.mock.calls[0]!;
     const body = JSON.parse(init!.body as string);
     expect(body.text).toContain('1 critical vulnerability');
+  });
+
+  it('uses the saved template, rendered for each channel\'s platform', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const projectId = createProject();
+    createNotificationChannel({ platform: 'slack', label: null, url: 'https://hooks.slack.com/services/1/2/3' });
+    createNotificationChannel({ platform: 'discord', label: null, url: 'https://discord.com/api/webhooks/1/x' });
+    setNotificationTemplate('findings', '**{{projectName}}**: {{critical}} critical\n{{findings}}');
+    db.insert(vulnerabilities)
+      .values({
+        projectId,
+        osvId: 'GHSA-new',
+        severity: 'critical',
+        fingerprint: 'new',
+        status: 'open',
+        firstSeenScanId: 2,
+        lastSeenScanId: 2,
+      })
+      .run();
+
+    await notifyScanResult({ id: projectId, fullName: 'octocat/demo' }, 2, 'completed');
+
+    const bodies = fetchSpy.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      body: JSON.parse(init!.body as string),
+    }));
+    const slack = bodies.find((b) => b.url.includes('slack'))!.body;
+    const discord = bodies.find((b) => b.url.includes('discord'))!.body;
+    expect(slack.text).toBe('*demo*: 1 critical\n🟠 critical · unknown package · GHSA-new');
+    expect(discord.content).toBe('**demo**: 1 critical\n🟠 critical · unknown package · GHSA-new');
+  });
+
+  it('puts the scan error into a failure message', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const projectId = createProject();
+    const scanId = db
+      .insert(scans)
+      .values({ projectId, status: 'failed', trigger: 'manual', errorMessage: 'Clone failed: 404' })
+      .returning({ id: scans.id })
+      .get().id;
+    createNotificationChannel({ platform: 'webhook', label: null, url: 'https://example.test/hook' });
+    setNotificationTemplate('scan_failed', '{{project}} broke: {{error}}');
+
+    await notifyScanResult({ id: projectId, fullName: 'octocat/demo' }, scanId, 'failed');
+
+    const body = JSON.parse(fetchSpy.mock.calls[0]![1]!.body as string);
+    expect(body.text).toBe('octocat/demo broke: Clone failed: 404');
   });
 
   it('sends nothing when a re-scan finds no new open findings', async () => {

@@ -1,0 +1,1 @@
+ALTER TABLE `vulnerabilities` ADD `subprojects` text;

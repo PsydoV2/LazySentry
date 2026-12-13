@@ -2,28 +2,53 @@
 // message (roadmap Phase 3, docs/CONCEPT.md 2.3). Fires on newly discovered
 // open findings and on a failed scan — never on an unchanged, successful
 // re-scan, so an idle project does not spam every configured channel.
+//
+// The wording comes from the user's template for the event (Settings →
+// Notifications) or the built-in default, rendered per channel by the same
+// renderer the settings preview uses (@lazysentry/shared
+// notification-template), so what the preview shows is what gets posted.
 
 import { and, eq, isNull } from 'drizzle-orm';
+import {
+  findingValues,
+  renderNotification,
+  type FindingCounts,
+  type NotificationEvent,
+  type NotificationFinding,
+  type NotificationValues,
+} from '@lazysentry/shared';
 import { db } from '../db/client.js';
-import { secrets, vulnerabilities } from '../db/schema.js';
-import { getChannelUrl, listNotificationChannels } from './channels.js';
+import { packages, scans, secrets, vulnerabilities } from '../db/schema.js';
+import { effectiveNotificationTemplate } from '../settings/app-settings.js';
+import { getChannelUrl, listNotificationChannels, type NotificationChannel } from './channels.js';
 import { getNotificationPlatform, isNotificationPlatformId } from './index.js';
-import type { NotificationPlatformId } from './types.js';
 
-/** Sends `content` to every configured channel, one platform's failure
- * never blocking another's (send() itself never throws either). */
-async function broadcast(content: string): Promise<void> {
-  const channels = listNotificationChannels().filter((channel) =>
-    isNotificationPlatformId(channel.platform),
-  );
+/** Renders and posts one event to one channel. Never throws (send() doesn't). */
+export async function sendToChannel(
+  channel: NotificationChannel,
+  template: string,
+  values: NotificationValues,
+): Promise<void> {
+  if (!isNotificationPlatformId(channel.platform)) return;
+  const platform = getNotificationPlatform(channel.platform);
+  const { text } = renderNotification(template, values, channel.platform);
+  await platform.send(getChannelUrl(channel), text);
+}
+
+/** Every configured channel gets the event, one platform's failure never
+ * blocking another's. */
+async function broadcast(event: NotificationEvent, values: NotificationValues): Promise<void> {
+  const template = effectiveNotificationTemplate(event);
   await Promise.all(
-    channels.map((channel) =>
-      getNotificationPlatform(channel.platform as NotificationPlatformId).send(
-        getChannelUrl(channel),
-        content,
-      ),
-    ),
+    listNotificationChannels().map((channel) => sendToChannel(channel, template, values)),
   );
+}
+
+function projectValues(project: { fullName: string }): NotificationValues {
+  return {
+    project: project.fullName,
+    projectName: project.fullName.split('/').pop() ?? project.fullName,
+  };
 }
 
 export async function notifyScanResult(
@@ -35,13 +60,22 @@ export async function notifyScanResult(
   if (status === 'cancelled') return;
 
   if (status === 'failed') {
-    await broadcast(`⚠️ Scan failed for ${project.fullName} — check the dashboard for details.`);
+    const scan = db
+      .select({ errorMessage: scans.errorMessage })
+      .from(scans)
+      .where(eq(scans.id, scanId))
+      .get();
+    await broadcast('scan_failed', {
+      ...projectValues(project),
+      error: scan?.errorMessage ?? 'Unknown error',
+    });
     return;
   }
 
   const newVulns = db
-    .select()
+    .select({ vulnerability: vulnerabilities, package: packages })
     .from(vulnerabilities)
+    .leftJoin(packages, eq(vulnerabilities.packageId, packages.id))
     .where(
       and(
         eq(vulnerabilities.projectId, project.id),
@@ -66,25 +100,43 @@ export async function notifyScanResult(
 
   if (newVulns.length === 0 && newSecrets.length === 0) return;
 
-  const lines = [`🔍 New findings in ${project.fullName}`];
+  const counts: FindingCounts = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    unknown: 0,
+    verifiedSecrets: newSecrets.filter((s) => s.isVerified).length,
+    unverifiedSecrets: newSecrets.filter((s) => !s.isVerified).length,
+  };
+  const findings: NotificationFinding[] = [];
 
-  const verifiedSecrets = newSecrets.filter((s) => s.isVerified).length;
-  const unknownSecrets = newSecrets.length - verifiedSecrets;
-  if (verifiedSecrets > 0) {
-    lines.push(`🔴 ${verifiedSecrets} verified secret${verifiedSecrets === 1 ? '' : 's'}`);
+  for (const { vulnerability, package: pkg } of newVulns) {
+    const severity = (['critical', 'high', 'medium', 'low'] as const).find(
+      (s) => s === vulnerability.severity,
+    ) ?? 'unknown';
+    counts[severity] += 1;
+    findings.push({
+      kind: 'vulnerability',
+      severity,
+      osvId: vulnerability.osvId,
+      packageName: pkg?.name ?? null,
+      packageVersion: pkg?.versionInstalled ?? null,
+      fixedVersion: vulnerability.fixedVersion,
+      subprojects: vulnerability.subprojects ?? [],
+    });
   }
-  if (unknownSecrets > 0) {
-    lines.push(`🟡 ${unknownSecrets} unverified secret${unknownSecrets === 1 ? '' : 's'}`);
+  for (const secret of newSecrets) {
+    // Detector name, path and line only — the redacted preview stays out of
+    // chat messages entirely (docs/CONCEPT.md 4.3).
+    findings.push({
+      kind: 'secret',
+      verified: secret.isVerified,
+      detector: secret.detectorType,
+      filePath: secret.filePath,
+      line: secret.line,
+    });
   }
 
-  const criticalVulns = newVulns.filter((v) => v.severity === 'critical').length;
-  const otherVulns = newVulns.length - criticalVulns;
-  if (criticalVulns > 0) {
-    lines.push(`🟠 ${criticalVulns} critical vulnerabilit${criticalVulns === 1 ? 'y' : 'ies'}`);
-  }
-  if (otherVulns > 0) {
-    lines.push(`🔵 ${otherVulns} other vulnerabilit${otherVulns === 1 ? 'y' : 'ies'}`);
-  }
-
-  await broadcast(lines.join('\n'));
+  await broadcast('findings', { ...projectValues(project), ...findingValues(counts, findings) });
 }

@@ -12,8 +12,10 @@ import {
   getAppSettingsPublic,
   setScanScheduleAnchorHour,
   setScanScheduleIntervalHours,
+  setNotificationTemplate,
   setScanScheduleWeekday,
 } from '../settings/app-settings.js';
+import { NOTIFICATION_TEMPLATE_MAX_LENGTH } from '@lazysentry/shared';
 
 const updateSchema = z
   .object({
@@ -22,6 +24,13 @@ const updateSchema = z
     scanScheduleIntervalHours: z.number().int().min(0).max(24 * 90).optional(),
     scanScheduleAnchorHour: z.number().int().min(0).max(23).optional(),
     scanScheduleWeekday: z.number().int().min(0).max(6).optional(),
+    notificationTemplates: z
+      .object({
+        findings: z.string().max(NOTIFICATION_TEMPLATE_MAX_LENGTH).nullable().optional(),
+        scan_failed: z.string().max(NOTIFICATION_TEMPLATE_MAX_LENGTH).nullable().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, { message: 'No settings to update' });
 
@@ -45,8 +54,20 @@ export function registerSettingsRoutes(app: FastifyInstance): void {
     if (input.scanScheduleWeekday !== undefined) {
       setScanScheduleWeekday(input.scanScheduleWeekday);
     }
+    for (const event of ['findings', 'scan_failed'] as const) {
+      const template = input.notificationTemplates?.[event];
+      if (template !== undefined) setNotificationTemplate(event, template);
+    }
 
-    recordAuditLog(request, { action: 'settings.update', meta: input });
+    // Which templates changed, not their full text — the audit log records
+    // that a setting changed, the settings themselves hold the content.
+    const { notificationTemplates, ...scalarChanges } = input;
+    recordAuditLog(request, {
+      action: 'settings.update',
+      meta: notificationTemplates
+        ? { ...scalarChanges, notificationTemplates: Object.keys(notificationTemplates) }
+        : scalarChanges,
+    });
     return getAppSettingsPublic();
   });
 }

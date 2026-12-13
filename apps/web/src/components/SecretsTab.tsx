@@ -8,6 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EmptyState } from './EmptyState';
 import { api, type Project, type Secret } from '../lib/api';
 import { formatDateTime, shortSha } from '../lib/format';
+import { subprojectLabel, subprojectOptions, useSubprojects } from '../lib/subprojects';
+import { Select } from './Select';
 import {
   IconCheck,
   IconFilter,
@@ -18,7 +20,16 @@ import {
   IconShieldCheck,
 } from './icons';
 
-export function SecretsTab({ project }: { project: Project }) {
+export function SecretsTab({
+  project,
+  subproject,
+  onSubprojectChange,
+}: {
+  project: Project;
+  /** Sub-project filter, '' for all (owned by ProjectDetail). */
+  subproject: string;
+  onSubprojectChange: (path: string) => void;
+}) {
   const projectId = project.id;
   const queryClient = useQueryClient();
   const [showResolved, setShowResolved] = useState(false);
@@ -40,23 +51,32 @@ export function SecretsTab({ project }: { project: Project }) {
     },
   });
 
+  const subprojects = useSubprojects(projectId);
+  const isMonorepo = (subprojects.data?.length ?? 0) > 1;
+
+  // Counts below describe the selected sub-project, like the list does.
+  const scoped = useMemo(
+    () => (secrets.data ?? []).filter((s) => !subproject || s.subproject === subproject),
+    [secrets.data, subproject],
+  );
+
   const rows = useMemo(
     () =>
-      (secrets.data ?? []).filter(
+      scoped.filter(
         (s) =>
           (showResolved || s.status === 'open') &&
           (showSuppressed || s.suppressedAt === null),
       ),
-    [secrets.data, showResolved, showSuppressed],
+    [scoped, showResolved, showSuppressed],
   );
 
-  const openCount = (secrets.data ?? []).filter((s) => s.status === 'open').length;
+  const openCount = scoped.filter((s) => s.status === 'open').length;
   // Suppressed secrets are excluded from the "rotate immediately" warning —
   // the user already acknowledged this one (Phase 3 suppression workflow).
-  const verifiedOpenCount = (secrets.data ?? []).filter(
+  const verifiedOpenCount = scoped.filter(
     (s) => s.status === 'open' && s.isVerified && s.suppressedAt === null,
   ).length;
-  const resolvedCount = (secrets.data ?? []).filter((s) => s.status === 'resolved').length;
+  const resolvedCount = scoped.filter((s) => s.status === 'resolved').length;
 
   if (secrets.isLoading) return <p className="muted">Loading…</p>;
 
@@ -89,6 +109,14 @@ export function SecretsTab({ project }: { project: Project }) {
       )}
 
       <div className="filter-bar">
+        {isMonorepo && subprojects.data && (
+          <Select
+            value={subproject}
+            ariaLabel="Filter by project"
+            options={subprojectOptions(subprojects.data)}
+            onChange={onSubprojectChange}
+          />
+        )}
         <button
           type="button"
           className={`card-icon-btn filter-toggle-btn${
@@ -175,6 +203,12 @@ export function SecretsTab({ project }: { project: Project }) {
 
                 <div className="stack" style={{ flex: 1, gap: 2 }}>
                   <span>
+                    {isMonorepo && secret.subproject && (
+                      <span className="subproject-chip" title={`Found in ${subprojectLabel(secret.subproject)}`}>
+                        <IconFolder aria-hidden="true" />
+                        {subprojectLabel(secret.subproject)}
+                      </span>
+                    )}
                     <strong>{secret.detectorType}</strong>
                     <span className="subtle">
                       {' '}

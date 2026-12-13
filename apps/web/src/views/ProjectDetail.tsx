@@ -14,6 +14,7 @@ import {
   IconPackage,
   IconSettings,
 } from '../components/icons';
+import { IconTile } from '../components/IconTile';
 import { Modal } from '../components/Modal';
 import { OverviewTab } from '../components/OverviewTab';
 import { SecretsTab } from '../components/SecretsTab';
@@ -104,6 +105,9 @@ export function ProjectDetail({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<ProjectTab>(initialTab ?? 'overview');
+  // Monorepo sub-project filter ('' = all), shared by the Dependencies and
+  // Secrets tabs so picking one carries over when switching between them.
+  const [subproject, setSubproject] = useState('');
 
   // Scan progress arrives over SSE here too — an open detail modal must
   // reflect a running scan without a manual refresh (3.5).
@@ -146,9 +150,9 @@ export function ProjectDetail({
       sidebar={
         <>
           <div className="modal-sidebar-head">
-            <div className="modal-sidebar-avatar" aria-hidden="true">
+            <IconTile size="lg">
               {project.data.isPrivate ? <IconLock /> : <IconGithub />}
-            </div>
+            </IconTile>
             <div className="stack" style={{ gap: 2 }}>
               <h2 title={project.data.name}>{project.data.name}</h2>
               <span className="subtle" title={project.data.fullName}>
@@ -202,9 +206,29 @@ export function ProjectDetail({
         </>
       }
     >
-      {tab === 'overview' && <OverviewTab project={project.data} />}
-      {tab === 'dependencies' && <DependenciesTab project={project.data} />}
-      {tab === 'secrets' && <SecretsTab project={project.data} />}
+      {tab === 'overview' && (
+        <OverviewTab
+          project={project.data}
+          onOpenSubproject={(path, target) => {
+            setSubproject(path);
+            setTab(target);
+          }}
+        />
+      )}
+      {tab === 'dependencies' && (
+        <DependenciesTab
+          project={project.data}
+          subproject={subproject}
+          onSubprojectChange={setSubproject}
+        />
+      )}
+      {tab === 'secrets' && (
+        <SecretsTab
+          project={project.data}
+          subproject={subproject}
+          onSubprojectChange={setSubproject}
+        />
+      )}
       {tab === 'settings' && (
         <SettingsTab project={project.data} onRemoved={onClose} />
       )}

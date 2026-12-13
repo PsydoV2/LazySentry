@@ -17,6 +17,12 @@ import { cancelScanJob, enqueueScanJob, hasActiveScanJob } from '../queue/jobs.j
 import { recomputeOpenFindingCounts } from '../scan/run-scan.js';
 import { scanStateFor, scanStatesByProject } from '../scan/scan-state.js';
 import {
+  latestInventory,
+  projectSubprojects,
+  subprojectAttribution,
+  subprojectCountsByProject,
+} from '../scan/subproject-queries.js';
+import {
   toPackageDto,
   toProjectDto,
   toScanDto,
@@ -100,19 +106,26 @@ function selectProjectsWithLastScanError() {
     .leftJoin(scans, eq(projects.lastScanId, scans.id));
 }
 
+/** Every project as the dashboard shows it (GET /api/projects, reorder). */
+function listProjectDtos() {
+  const states = scanStatesByProject();
+  const subprojectCounts = subprojectCountsByProject();
+  return selectProjectsWithLastScanError()
+    .all()
+    .map((row) =>
+      toProjectDto(
+        row.project,
+        states.get(row.project.id) ?? 'idle',
+        row.lastScanErrorMessage,
+        subprojectCounts.get(row.project.id) ?? 0,
+      ),
+    );
+}
+
 export function registerProjectRoutes(app: FastifyInstance): void {
   app.get('/api/projects', async (request) => {
     requireAuth(request);
-    const states = scanStatesByProject();
-    return selectProjectsWithLastScanError()
-      .all()
-      .map((row) =>
-        toProjectDto(
-          row.project,
-          states.get(row.project.id) ?? 'idle',
-          row.lastScanErrorMessage,
-        ),
-      );
+    return listProjectDtos();
   });
 
   app.get('/api/projects/:id', async (request) => {
@@ -125,6 +138,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       project,
       scanStateFor(project.id),
       row?.lastScanErrorMessage ?? null,
+      subprojectCountsByProject().get(project.id) ?? 0,
     );
   });
 
@@ -177,7 +191,13 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       .where(eq(projects.id, project.id))
       .returning()
       .get();
-    return toProjectDto(updated, scanStateFor(project.id));
+    const lastScan = selectProjectsWithLastScanError().where(eq(projects.id, project.id)).get();
+    return toProjectDto(
+      updated,
+      scanStateFor(project.id),
+      lastScan?.lastScanErrorMessage ?? null,
+      subprojectCountsByProject().get(project.id) ?? 0,
+    );
   });
 
   /**
@@ -217,16 +237,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       });
     });
 
-    const states = scanStatesByProject();
-    return selectProjectsWithLastScanError()
-      .all()
-      .map((row) =>
-        toProjectDto(
-          row.project,
-          states.get(row.project.id) ?? 'idle',
-          row.lastScanErrorMessage,
-        ),
-      );
+    return listProjectDtos();
   });
 
   app.get('/api/projects/:id/scans', async (request) => {
@@ -323,21 +334,17 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     requireAuth(request);
     const project = requireProject(request.params);
 
-    const latest = db
-      .select({ scanId: sql<number | null>`max(${packages.scanId})` })
-      .from(packages)
-      .innerJoin(scans, eq(packages.scanId, scans.id))
-      .where(eq(scans.projectId, project.id))
-      .get();
-    if (!latest?.scanId) return [];
+    return latestInventory(project.id).map((row) => toPackageDto(row));
+  });
 
-    return db
-      .select()
-      .from(packages)
-      .where(eq(packages.scanId, latest.scanId))
-      .orderBy(packages.ecosystem, packages.name)
-      .all()
-      .map(toPackageDto);
+  /**
+   * Monorepo view: one entry per directory with its own lockfile in the
+   * latest inventory, with the open findings attributed to it.
+   */
+  app.get('/api/projects/:id/subprojects', async (request) => {
+    requireAuth(request);
+    const project = requireProject(request.params);
+    return projectSubprojects(project.id);
   });
 
   app.get('/api/projects/:id/vulnerabilities', async (request) => {
@@ -345,6 +352,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     const project = requireProject(request.params);
     // Left join: the package row a finding pointed at belongs to one scan and
     // may be gone, while the finding itself lives on (docs/CONCEPT.md 4.1).
+    const attribution = subprojectAttribution(project.id);
     return db
       .select({ vulnerability: vulnerabilities, package: packages })
       .from(vulnerabilities)
@@ -352,7 +360,13 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       .where(eq(vulnerabilities.projectId, project.id))
       .orderBy(desc(vulnerabilities.cvssScore))
       .all()
-      .map((row) => toVulnerabilityDto(row.vulnerability, row.package));
+      .map((row) =>
+        toVulnerabilityDto(
+          row.vulnerability,
+          row.package,
+          attribution.forVulnerability(row.vulnerability, row.package),
+        ),
+      );
   });
 
   app.get('/api/projects/:id/secrets', async (request) => {
@@ -361,13 +375,14 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     // The `secrets` row itself never holds the raw value (docs/CONCEPT.md
     // 4.3) — selecting the whole row and returning it is safe, unlike the
     // equivalent for a hypothetical raw-secret column.
+    const attribution = subprojectAttribution(project.id);
     return db
       .select()
       .from(secrets)
       .where(eq(secrets.projectId, project.id))
       .orderBy(desc(secrets.isVerified), desc(secrets.id))
       .all()
-      .map(toSecretDto);
+      .map((row) => toSecretDto(row, attribution.forFile(row.filePath)));
   });
 
   /**
@@ -405,7 +420,11 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     const pkg = updated.packageId
       ? (db.select().from(packages).where(eq(packages.id, updated.packageId)).get() ?? null)
       : null;
-    return toVulnerabilityDto(updated, pkg);
+    return toVulnerabilityDto(
+      updated,
+      pkg,
+      subprojectAttribution(project.id).forVulnerability(updated, pkg),
+    );
   });
 
   app.patch('/api/projects/:id/secrets/:secretId', async (request) => {
@@ -434,6 +453,6 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       .where(eq(projects.id, project.id))
       .run();
 
-    return toSecretDto(updated);
+    return toSecretDto(updated, subprojectAttribution(project.id).forFile(updated.filePath));
   });
 }

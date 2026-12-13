@@ -26,6 +26,7 @@ import type {
   vulnerabilities,
 } from '../db/schema.js';
 import type { FleetPackageMatchRow } from '../scan/fleet-query.js';
+import { repoRelativePath, subprojectOf } from '../scan/subprojects.js';
 
 type ProjectRow = typeof projects.$inferSelect;
 type ProjectSectionRow = typeof projectSections.$inferSelect;
@@ -64,6 +65,9 @@ export function toProjectDto(
   // the failure reason of a finished scan lives on `scans` (8.1 "failed
   // (mit Grund im Tooltip)").
   lastScanErrorMessage: string | null = null,
+  // Counted from the latest package inventory, not a column on `projects`
+  // (see subprojectCountsByProject in routes/projects.ts).
+  subprojectCount = 0,
 ): Project {
   return {
     id: row.id,
@@ -95,6 +99,7 @@ export function toProjectDto(
     lastCommitAt: ms(row.lastCommitAt),
     sustainabilityStatus: sustainabilityStatusFor(ms(row.lastCommitAt)),
     repoUrl: safeRepoUrl(row.cloneUrl),
+    subprojectCount,
   };
 }
 
@@ -135,7 +140,10 @@ export function toPackageDto(row: PackageRow): PackageEntry {
     versionLatest: row.versionLatest,
     updateType: row.updateType as PackageEntry['updateType'],
     isDirect: row.isDirect,
-    sourceFile: row.sourceFile,
+    // Rows written before paths were stored repo-relative still hold the
+    // temporary clone path — normalized here so they read the same.
+    sourceFile: repoRelativePath(row.sourceFile),
+    subproject: subprojectOf(row.sourceFile),
     license: row.license,
   };
 }
@@ -149,6 +157,9 @@ export function toPackageDto(row: PackageRow): PackageEntry {
 export function toVulnerabilityDto(
   row: VulnerabilityRow,
   pkg: Pick<PackageRow, 'name' | 'ecosystem' | 'versionInstalled'> | null,
+  // Stored at scan time; rows from before that column existed get theirs
+  // derived from the latest inventory by the route.
+  subprojects: string[] = row.subprojects ?? [],
 ): Vulnerability {
   return {
     id: row.id,
@@ -168,6 +179,7 @@ export function toVulnerabilityDto(
     packageName: pkg?.name ?? null,
     packageEcosystem: pkg?.ecosystem ?? null,
     packageVersion: pkg?.versionInstalled ?? null,
+    subprojects,
   };
 }
 
@@ -199,7 +211,7 @@ export function toFleetTrendPointDto(row: FleetSnapshotRow): FleetTrendPoint {
   };
 }
 
-export function toSecretDto(row: SecretRow): Secret {
+export function toSecretDto(row: SecretRow, subproject: string | null = null): Secret {
   return {
     id: row.id,
     projectId: row.projectId,
@@ -218,5 +230,6 @@ export function toSecretDto(row: SecretRow): Secret {
     lastSeenScanId: row.lastSeenScanId,
     resolvedAt: ms(row.resolvedAt),
     suppressedAt: ms(row.suppressedAt),
+    subproject,
   };
 }

@@ -12,6 +12,7 @@ import {
   type ScanJobPayload,
 } from '../db/schema.js';
 import { secretFingerprint, vulnerabilityFingerprint } from '../lib/fingerprint.js';
+import { compareSubprojects, repoRelativePath, subprojectOf } from './subprojects.js';
 import { notifyScanResult } from '../notifications/scan-notifications.js';
 import { redactSecret } from '../lib/redact.js';
 import { classifySeverity } from '../lib/severity.js';
@@ -157,7 +158,7 @@ export async function runScan(
         // synchronous persist step below even opens one.
         const versions = await auditPackageVersions(collectPackageRefs(osv.output));
         const directNames = await collectDirectDependencyNames(scanDir);
-        persistDependencyResults(projectId, scanId, osv.output, versions, directNames);
+        persistDependencyResults(projectId, scanId, osv.output, versions, directNames, scanDir);
         break;
       }
       case 'completed_empty':
@@ -276,21 +277,52 @@ function collectPackageRefs(
 }
 
 /**
+ * Every sub-project each vulnerability fingerprint occurs in during this
+ * scan. Collected up front because the upsert below runs once per lockfile
+ * the package appears in — writing the full set each time keeps the last
+ * write correct instead of only naming the last lockfile processed.
+ */
+function collectVulnerabilitySubprojects(
+  output: OsvScannerOutput,
+  scanDir: string,
+): Map<string, string[]> {
+  const sets = new Map<string, Set<string>>();
+  for (const result of output.results ?? []) {
+    const subproject = subprojectOf(repoRelativePath(result.source.path, scanDir));
+    if (!subproject) continue;
+    for (const entry of result.packages) {
+      for (const vuln of entry.vulnerabilities ?? []) {
+        const fp = vulnerabilityFingerprint(entry.package.ecosystem, entry.package.name, vuln.id);
+        const set = sets.get(fp) ?? new Set<string>();
+        set.add(subproject);
+        sets.set(fp, set);
+      }
+    }
+  }
+  return new Map([...sets].map(([fp, set]) => [fp, [...set].sort(compareSubprojects)]));
+}
+
+/**
  * Writes the package inventory (including the version-audit result looked
  * up beforehand) and upserts vulnerabilities keyed by (project_id,
  * fingerprint), then marks findings not seen in this scan as resolved — all
  * in one transaction (docs/CONCEPT.md 4.1).
  */
-function persistDependencyResults(
+export function persistDependencyResults(
   projectId: number,
   scanId: number,
   output: OsvScannerOutput,
   versions: Map<string, VersionAuditResult>,
   directNames: Map<string, Set<string>>,
+  scanDir: string,
 ): void {
   const now = new Date();
+  const subprojectsByFingerprint = collectVulnerabilitySubprojects(output, scanDir);
   db.transaction((tx) => {
     for (const result of output.results ?? []) {
+      // Stored relative to the repo root: the absolute path points into the
+      // temporary clone, which is different on every scan.
+      const sourceFile = repoRelativePath(result.source.path, scanDir);
       for (const entry of result.packages) {
         const audit = versions.get(cacheKey(entry.package.ecosystem, entry.package.name));
         // No manifest found for this ecosystem in the clone → unknown, not
@@ -309,7 +341,7 @@ function persistDependencyResults(
             versionLatest: audit?.versionLatest ?? null,
             updateType: audit?.updateType ?? 'unknown',
             isDirect,
-            sourceFile: result.source.path,
+            sourceFile,
             license: audit?.license ?? null,
           })
           .returning({ id: packages.id })
@@ -322,6 +354,7 @@ function persistDependencyResults(
             vuln.id,
           );
           const cvssScore = maxSeverityFor(entry, vuln);
+          const subprojects = subprojectsByFingerprint.get(fp) ?? [];
           tx.insert(vulnerabilities)
             .values({
               projectId,
@@ -337,6 +370,7 @@ function persistDependencyResults(
               status: 'open',
               firstSeenScanId: scanId,
               lastSeenScanId: scanId,
+              subprojects,
             })
             .onConflictDoUpdate({
               target: [vulnerabilities.projectId, vulnerabilities.fingerprint],
@@ -348,6 +382,7 @@ function persistDependencyResults(
                 summary: vuln.summary ?? null,
                 fixedVersion: fixedVersionFor(entry, vuln),
                 lastSeenScanId: scanId,
+                subprojects,
                 // Finding is present again — reopen if it was resolved.
                 status: 'open',
                 resolvedScanId: null,

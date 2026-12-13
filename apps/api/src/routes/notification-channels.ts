@@ -5,7 +5,10 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { NOTIFICATION_TEMPLATE_MAX_LENGTH, sampleNotificationValues } from '@lazysentry/shared';
 import { recordAuditLog } from '../audit/log.js';
+import { sendToChannel } from '../notifications/scan-notifications.js';
+import { effectiveNotificationTemplate } from '../settings/app-settings.js';
 import { requireAuth, requireSameOrigin } from '../auth/session.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import {
@@ -20,6 +23,11 @@ import {
   isNotificationPlatformId,
   NOTIFICATION_PLATFORM_LIST,
 } from '../notifications/index.js';
+
+const testSchema = z.object({
+  event: z.enum(['findings', 'scan_failed']),
+  template: z.string().max(NOTIFICATION_TEMPLATE_MAX_LENGTH).optional(),
+});
 
 const createSchema = z.object({
   platform: z.enum(['discord', 'slack', 'webhook']),
@@ -68,6 +76,32 @@ export function registerNotificationChannelRoutes(app: FastifyInstance): void {
       meta: { platform: input.platform, label: created.label },
     });
     return reply.status(201).send({ channel: toPublicChannel(created) });
+  });
+
+  /**
+   * Posts the event's message, rendered with sample data, to this one
+   * channel — so a template can be checked in the real client before a
+   * real scan sends it. `template` lets the editor test unsaved changes.
+   */
+  app.post('/api/notification-channels/:id/test', async (request, reply) => {
+    requireAuth(request);
+    requireSameOrigin(request);
+    const { id } = z.object({ id: z.coerce.number().int() }).parse(request.params);
+    const input = testSchema.parse(request.body);
+    const channel = getNotificationChannelById(id);
+    if (!channel) throw notFound('Notification channel not found');
+
+    const template = input.template?.trim()
+      ? input.template
+      : effectiveNotificationTemplate(input.event);
+    await sendToChannel(channel, template, sampleNotificationValues(input.event));
+    recordAuditLog(request, {
+      action: 'notification_channel.test',
+      resourceType: 'notification_channel',
+      resourceId: id,
+      meta: { platform: channel.platform, event: input.event },
+    });
+    return reply.status(204).send();
   });
 
   app.delete('/api/notification-channels/:id', async (request, reply) => {

@@ -7,6 +7,8 @@
 //     ISO string. The database stores them as integers; serializing them as
 //     numbers keeps the frontend from having to parse anything.
 
+import type { NotificationEvent } from './notification-template.js';
+
 export const API_ERROR_CODES = [
   'VALIDATION_ERROR',
   'UNAUTHORIZED',
@@ -271,6 +273,10 @@ export interface Project {
    * any credentials and the trailing .git stripped, never the clone URL
    * itself (which stays server-side only). Null when it couldn't be parsed. */
   repoUrl: string | null;
+  /** Number of sub-projects (directories with their own lockfile) in the
+   * latest dependency inventory — more than 1 marks a monorepo. 0 before
+   * any inventory exists. */
+  subprojectCount: number;
 }
 
 export interface ProjectSettingsUpdate {
@@ -339,12 +345,24 @@ export interface AppSettings {
   /** 0=Sunday..6=Saturday. Only meaningful when scanScheduleIntervalHours is
    * the weekly preset (168) — ignored otherwise. */
   scanScheduleWeekday: number;
+  /** Custom notification message per event; null = the built-in default
+   * (DEFAULT_NOTIFICATION_TEMPLATES). */
+  notificationTemplates: Record<NotificationEvent, string | null>;
 }
 
 export interface AppSettingsUpdate {
   scanScheduleIntervalHours?: number;
   scanScheduleAnchorHour?: number;
   scanScheduleWeekday?: number;
+  /** null (or an empty string) resets an event back to the default. */
+  notificationTemplates?: Partial<Record<NotificationEvent, string | null>>;
+}
+
+/** POST /api/notification-channels/:id/test — renders the given template
+ * (or the saved one) with sample data and posts it to that one channel. */
+export interface NotificationTestInput {
+  event: NotificationEvent;
+  template?: string;
 }
 
 /** Hours of day (0-23) a scan-schedule interval fires at, anchored to
@@ -432,7 +450,12 @@ export interface PackageEntry {
   versionLatest: string | null;
   updateType: UpdateType;
   isDirect: boolean | null;
+  /** Lockfile this package came from, relative to the repository root
+   * (e.g. "frontend/package-lock.json"). */
   sourceFile: string | null;
+  /** Directory of sourceFile — the sub-project this package belongs to;
+   * "." for the repository root. */
+  subproject: string | null;
   /** Declared license as reported by the registry, e.g. an SPDX expression.
    * Null when unknown — never a guess (docs/CONCEPT.md 2.5). */
   license: string | null;
@@ -461,6 +484,9 @@ export interface Vulnerability {
   packageName: string | null;
   packageEcosystem: string | null;
   packageVersion: string | null;
+  /** Every sub-project the vulnerable package was found in ("." = root).
+   * Still one finding (one fingerprint) when several share it. */
+  subprojects: string[];
 }
 
 export interface Secret {
@@ -482,6 +508,28 @@ export interface Secret {
   resolvedAt: number | null;
   /** User-driven mute (Phase 3) — see the identical field on Vulnerability. */
   suppressedAt: number | null;
+  /** Deepest sub-project directory containing filePath ("." = root), null
+   * when the file lies outside every sub-project. */
+  subproject: string | null;
+}
+
+/**
+ * GET /api/projects/:id/subprojects — one entry per directory with its own
+ * lockfile in the latest dependency inventory, so a monorepo shows where
+ * its findings actually are.
+ */
+export interface Subproject {
+  /** Repository-relative directory, "." for the root. */
+  path: string;
+  ecosystems: string[];
+  /** Lockfile names in this directory, e.g. ["package-lock.json"]. */
+  lockfiles: string[];
+  packageCount: number;
+  outdatedCount: number;
+  /** Open, unsuppressed vulnerabilities attributed to this sub-project. */
+  openVulnerabilities: Record<Severity, number>;
+  /** Open, unsuppressed secrets in files under this directory. */
+  openSecrets: number;
 }
 
 /** PATCH /api/projects/:id/vulnerabilities/:vulnId and the secrets equivalent. */
@@ -589,6 +637,7 @@ export const AUDIT_LOG_ACTIONS = [
   'settings.update',
   'notification_channel.create',
   'notification_channel.delete',
+  'notification_channel.test',
 ] as const;
 
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
@@ -617,3 +666,5 @@ export interface AuditLogList {
   entries: AuditLogEntry[];
   hasMore: boolean;
 }
+
+export * from './notification-template.js';

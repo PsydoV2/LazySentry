@@ -12,20 +12,18 @@ import {
 import {
   IconBell,
   IconClock,
-  IconDiscord,
   IconFilter,
-  IconGitea,
-  IconGithub,
-  IconGitlab,
   IconKey,
   IconPlus,
-  IconSlack,
   IconTrash,
   IconUser,
   IconUsers,
-  IconWebhook,
 } from '../components/icons';
+import { IconTile } from '../components/IconTile';
 import { Modal } from '../components/Modal';
+import { NotificationTemplateEditor } from '../components/NotificationTemplateEditor';
+import { NotificationPlatformIcon } from '../components/NotificationPlatformIcon';
+import { ProviderIcon } from '../components/ProviderIcon';
 import { Popup } from '../components/Popup';
 import { Select, type SelectOption } from '../components/Select';
 import {
@@ -82,23 +80,6 @@ const ROLE_OPTIONS: SelectOption<UserRole>[] = [
   { value: 'member', label: 'Member' },
   { value: 'admin', label: 'Admin' },
 ];
-
-const PROVIDER_ICON: Record<string, typeof IconGithub> = {
-  github: IconGithub,
-  gitlab: IconGitlab,
-  gitea: IconGitea,
-};
-
-function ProviderIcon({ provider }: { provider: string }) {
-  const Icon = PROVIDER_ICON[provider] ?? IconGithub;
-  return <Icon />;
-}
-
-function NotificationPlatformIcon({ platform }: { platform: string }) {
-  if (platform === 'discord') return <IconDiscord />;
-  if (platform === 'slack') return <IconSlack />;
-  return <IconWebhook />;
-}
 
 const CHANNEL_URL_PLACEHOLDER: Record<NotificationPlatformId, string> = {
   discord: 'https://discord.com/api/webhooks/…',
@@ -172,9 +153,9 @@ export function Settings({
       sidebar={
         <>
           <div className="modal-sidebar-head">
-            <div className="modal-sidebar-avatar" aria-hidden="true">
+            <IconTile size="lg">
               <IconUser />
-            </div>
+            </IconTile>
             <div className="stack" style={{ gap: 2 }}>
               <h2 title={currentUser.username}>{currentUser.username}</h2>
               <span className="subtle">This instance</span>
@@ -268,7 +249,12 @@ export function Settings({
         </div>
       )}
 
-      {section === 'notifications' && <NotificationsCard />}
+      {section === 'notifications' && (
+        <div className="stack">
+          <NotificationsCard />
+          <NotificationTemplateEditor />
+        </div>
+      )}
       {section === 'schedule' && <ScanScheduleCard />}
       {section === 'users' && isAdmin && <UsersCard currentUserId={currentUser.id} />}
 
@@ -412,7 +398,9 @@ function NotificationsCard() {
           style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-3)' }}
         >
           <span className="row">
-            <NotificationPlatformIcon platform={channel.platform} />
+            <IconTile>
+              <NotificationPlatformIcon platform={channel.platform} />
+            </IconTile>
             <span className="stack" style={{ gap: 2 }}>
               <strong>{channel.label ?? platformLabel(channel.platform)}</strong>
               <span className="subtle">added {relativeTime(channel.createdAt)}</span>
@@ -660,7 +648,9 @@ function AccountRow({
     <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-3)' }}>
       <div className="settings-row">
         <span className="row">
-          <ProviderIcon provider={account.provider} />
+          <IconTile>
+            <ProviderIcon provider={account.provider} />
+          </IconTile>
           <span className="stack" style={{ gap: 2 }}>
             <strong>{account.label ? `${account.label} (${account.username})` : account.username}</strong>
             <span className="subtle">
@@ -986,7 +976,9 @@ function UserRow({
     <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-3)' }}>
       <div className="settings-row">
         <span className="row">
-          <IconUser />
+          <IconTile>
+            <IconUser />
+          </IconTile>
           <span className="stack" style={{ gap: 2 }}>
             <strong>
               {user.username}

@@ -6,13 +6,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EmptyState } from './EmptyState';
+import { IconTile } from './IconTile';
 import { LoadingState } from './LoadingState';
+import { PROVIDER_LABEL, ProviderIcon } from './ProviderIcon';
 import {
   IconChevronLeft,
   IconChevronRight,
-  IconGitea,
   IconGithub,
-  IconGitlab,
   IconLock,
   IconPlus,
   IconX,
@@ -20,18 +20,6 @@ import {
 import { api, ApiError, type GitAccountsList, type RepositoryPage } from '../lib/api';
 import type { Route } from '../lib/router';
 import { useDismiss } from '../lib/use-dismiss';
-
-const PROVIDER_ICON: Record<string, typeof IconGithub> = {
-  github: IconGithub,
-  gitlab: IconGitlab,
-  gitea: IconGitea,
-};
-
-const PROVIDER_LABEL: Record<string, string> = {
-  github: 'GitHub',
-  gitlab: 'GitLab',
-  gitea: 'Gitea',
-};
 
 // GitHub's usual per-language marker colors — decorative only, matches the
 // convention repo lists elsewhere use so a language is recognizable at a
@@ -146,12 +134,9 @@ export function ImportDialog({
                   className={`account-sidebar-item ${account.id === accountId ? 'is-active' : ''}`}
                   onClick={() => switchAccount(account.id)}
                 >
-                  <span className="account-avatar" aria-hidden="true">
-                    {(() => {
-                      const Icon = PROVIDER_ICON[account.provider] ?? IconGithub;
-                      return <Icon />;
-                    })()}
-                  </span>
+                  <IconTile tone={account.id === accountId ? 'accent' : 'neutral'}>
+                    <ProviderIcon provider={account.provider} />
+                  </IconTile>
                   <span style={{ minWidth: 0 }}>
                     <div className="account-name">
                       {account.label ? `${account.label} (${account.username})` : account.username}
@@ -171,9 +156,9 @@ export function ImportDialog({
                   navigate({ name: 'settings' });
                 }}
               >
-                <span className="account-avatar" aria-hidden="true">
+                <IconTile dashed>
                   <IconPlus />
-                </span>
+                </IconTile>
                 Add account
               </button>
             </div>

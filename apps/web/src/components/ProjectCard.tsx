@@ -8,6 +8,7 @@ import type { ComponentType, CSSProperties, MouseEvent } from 'react';
 import type { Project } from '@lazysentry/shared';
 import { cardStateFor, urgencyRank, type CardState } from '../lib/card-state';
 import { relativeTime } from '../lib/format';
+import { IconTile } from './IconTile';
 import { SustainabilityBadge } from './SustainabilityBadge';
 import {
   IconAlertTriangle,
@@ -87,9 +88,7 @@ export function ProjectCard({
 
       <div className="project-card-top">
         <div className="project-card-repo">
-          <span className="project-card-repo-icon" aria-hidden="true">
-            {project.isPrivate ? <IconLock /> : <IconGithub />}
-          </span>
+          <IconTile>{project.isPrivate ? <IconLock /> : <IconGithub />}</IconTile>
           <span className="project-card-repo-text">
             <strong title={project.name}>{project.name}</strong>
             <span className="project-card-owner">{ownerOf(project.fullName)}</span>
@@ -168,6 +167,15 @@ export function ProjectCard({
               ? 'Added ' + relativeTime(project.addedAt)
               : `Last scan ${relativeTime(project.lastScanAt)}`}
         </span>
+        {project.subprojectCount > 1 && (
+          <span
+            className="project-card-subprojects"
+            title={`Monorepo: ${project.subprojectCount} directories with their own lockfile`}
+          >
+            <IconFolder aria-hidden="true" />
+            {project.subprojectCount} projects
+          </span>
+        )}
       </div>
     </div>
   );

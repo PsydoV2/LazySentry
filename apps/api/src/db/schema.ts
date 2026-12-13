@@ -258,6 +258,12 @@ export const vulnerabilities = sqliteTable(
     // reconciliation, so it survives every future scan of the same finding
     // until explicitly cleared.
     suppressedAt: integer('suppressed_at', { mode: 'timestamp_ms' }),
+    // Every sub-project (lockfile directory, '.' = repo root) the vulnerable
+    // package was found in during the finding's latest scan. Attribution
+    // only — not part of the fingerprint, so a CVE shared by frontend and
+    // backend stays one finding (rule 8). Null on rows from before this
+    // column existed; the API falls back to matching the latest inventory.
+    subprojects: text('subprojects', { mode: 'json' }).$type<string[]>(),
   },
   (table) => [
     uniqueIndex('vulns_project_fingerprint_unique').on(

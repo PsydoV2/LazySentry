@@ -113,6 +113,13 @@
       "when": 1790585712111,
       "tag": "0015_hard_gargoyle",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797183480163,
+      "tag": "0016_colorful_mole_man",
+      "breakpoints": true
     }
   ]
 }
