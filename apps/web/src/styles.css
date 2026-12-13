@@ -338,16 +338,6 @@ a:hover {
   max-width: 440px;
 }
 
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-6);
-  padding: var(--space-5);
-}
-
 /* Login wordmark: light and dark SVGs both render, CSS picks the right one
    for the active theme (same :root[data-theme] / prefers-color-scheme
    pattern as the color tokens above), so there's no flash-of-wrong-logo on
@@ -5334,6 +5324,371 @@ button.pd-stat:hover .pd-stat-chevron {
   }
 }
 
+/* ---------- login (views/Login.tsx) ----------
+   One card split in two: a dark brand side (same in both themes, so the
+   light-text wordmark always fits) and the form. The brand side folds
+   away on narrow screens, where the form shows its own themed wordmark. */
+
+.login-page {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  overflow: hidden;
+}
+
+/* Soft accent glow plus a faint dot grid that fades out toward the edges. */
+.login-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 85% 100%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%);
+}
+
+.login-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(70% 60% at 50% 45%, #000 20%, transparent 75%);
+}
+
+.login-shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: min(900px, 100%);
+  min-height: 540px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 24px 60px -24px rgb(0 0 0 / 0.35);
+  animation: dialog-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+/* -- brand side -- */
+
+.login-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: 40px;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 70% at 0% 0%, rgb(139 92 246 / 0.38), transparent 60%),
+    radial-gradient(80% 60% at 100% 100%, rgb(124 58 237 / 0.28), transparent 65%),
+    #131318;
+  color: #ececf1;
+}
+
+/* Thin highlight line along the inner edge, like light catching glass. */
+.login-brand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+  pointer-events: none;
+}
+
+.login-brand-wordmark {
+  height: 52px;
+  margin-left: -6px;
+  width: auto;
+  align-self: flex-start;
+}
+
+.login-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.login-brand-copy h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.login-brand-copy p {
+  margin: 0;
+  color: rgb(236 236 241 / 0.62);
+  font-size: 14px;
+}
+
+.login-features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  animation: enter-up var(--dur-slow) var(--ease-out) backwards;
+}
+
+.login-features li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.login-features strong {
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.login-features li > span:last-child > span {
+  color: rgb(236 236 241 / 0.58);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.login-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.06);
+  color: #c4b5fd;
+}
+
+/* -- form side -- */
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: 48px 44px;
+}
+
+/* The form's own wordmark is only for the narrow single-column layout. */
+.login-form .login-wordmark {
+  display: none !important;
+}
+
+.login-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--space-2);
+}
+
+.login-heading h1 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.login-heading p {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 14px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-field label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.login-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-input-icon {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-subtle);
+  pointer-events: none;
+  transition: color var(--dur-fast);
+}
+
+.login-input:focus-within .login-input-icon {
+  color: var(--accent);
+}
+
+.login-input input {
+  width: 100%;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 40px 0 38px;
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+}
+
+.login-reveal {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+
+.login-reveal:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.login-reveal svg {
+  width: 16px;
+  height: 16px;
+}
+
+.login-hint {
+  color: var(--warning-text);
+  font-size: 12px;
+  animation: fade-in var(--dur) var(--ease-out);
+}
+
+.login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-lg);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 13px;
+  animation: login-shake 380ms var(--ease-out);
+}
+
+.login-error svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+@keyframes login-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+.login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+}
+
+.login-submit-arrow {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.login-submit:hover:not(:disabled) .login-submit-arrow {
+  transform: translateX(3px);
+}
+
+.login-footnote {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+    width: min(420px, 100%);
+    min-height: 0;
+  }
+
+  .login-brand {
+    display: none;
+  }
+
+  .login-form {
+    padding: 36px 28px;
+  }
+
+  .login-form .login-wordmark {
+    display: block !important;
+    height: 44px;
+    align-self: center;
+    margin-bottom: var(--space-2);
+  }
+
+  :root[data-theme="dark"] .login-form .login-wordmark-light,
+  :root:not([data-theme="dark"]) .login-form .login-wordmark-dark {
+    display: none !important;
+  }
+
+  .login-heading {
+    text-align: center;
+  }
+}
+
+@media (max-width: 760px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .login-form .login-wordmark-light {
+    display: none !important;
+  }
+
+  :root:not([data-theme="light"]) .login-form .login-wordmark-dark {
+    display: block !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-shell,
+  .login-features li,
+  .login-error,
+  .login-hint {
+    animation: none;
+  }
+}
+
 /* ---------- monorepo sub-projects ----------
    Overview's "Projects in this repository" list, the folder chip on
    secrets, and the "N projects" hint on a dashboard card. */
@@ -5570,12 +5925,10 @@ button.pd-stat:hover .pd-stat-chevron {
   animation-delay: calc(var(--i, 0) * 70ms);
 }
 
-.login-page > *,
 .centered-page > * {
   animation: enter-up var(--dur-slow) var(--ease-out) backwards;
 }
 
-.login-page > .panel,
 .centered-page > .panel {
   animation-delay: 80ms;
 }
