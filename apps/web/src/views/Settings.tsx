@@ -1,7 +1,7 @@
 // Instance settings (docs/CONCEPT.md 6.2 reconnect flow): connected
 // accounts — several at once, across GitHub, GitLab and Gitea.
 
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { scanScheduleHoursOfDay } from '@lazysentry/shared';
 import {
@@ -13,14 +13,18 @@ import {
   IconBell,
   IconClock,
   IconFilter,
+  IconGithub,
   IconKey,
+  IconLock,
   IconPlus,
   IconTrash,
   IconUser,
   IconUsers,
 } from '../components/icons';
 import { IconTile } from '../components/IconTile';
+import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
+import { PaneHeader } from '../components/PaneHeader';
 import { NotificationTemplateEditor } from '../components/NotificationTemplateEditor';
 import { NotificationPlatformIcon } from '../components/NotificationPlatformIcon';
 import { ProviderIcon } from '../components/ProviderIcon';
@@ -185,55 +189,60 @@ export function Settings({
     >
       {section === 'accounts' && (
         <div className="stack">
-          <div className="card stack">
-            <div className="row">
-              <IconUser />
-              <h2>Accounts</h2>
+          <PaneHeader
+            title="Accounts"
+            subtitle="Git hosts LazySentry imports and scans repositories from."
+          />
+
+          {isAdmin ? (
+            <div className="set-connect">
+              <span className="set-connect-label">Connect</span>
+              {providers.data?.providers.map((provider) => (
+                <button
+                  key={provider.id}
+                  type="button"
+                  className={`provider-add-btn ${addingProvider === provider.id ? 'is-active' : ''}`}
+                  onClick={() => toggleAddProvider(provider.id)}
+                >
+                  <ProviderIcon provider={provider.id} />
+                  {provider.label}
+                  <IconPlus />
+                </button>
+              ))}
             </div>
+          ) : (
+            <p className="pd-callout pd-callout-info">
+              <IconLock />
+              Only admins can connect, reconnect or remove accounts.
+            </p>
+          )}
 
-            {!isAdmin && (
-              <p className="subtle">Only admins can connect, reconnect or remove accounts.</p>
-            )}
+          {accounts.isLoading && <p className="muted">Loading…</p>}
+          {accounts.isError && (
+            <p className="notice notice-error">
+              {accounts.error instanceof ApiError
+                ? accounts.error.message
+                : 'Could not load connected accounts.'}
+            </p>
+          )}
 
-            {isAdmin && (
-              <div className="row" style={{ gap: 8 }}>
-                {providers.data?.providers.map((provider) => (
-                  <button
-                    key={provider.id}
-                    type="button"
-                    className={`provider-add-btn ${addingProvider === provider.id ? 'is-active' : ''}`}
-                    onClick={() => toggleAddProvider(provider.id)}
-                  >
-                    <ProviderIcon provider={provider.id} />
-                    {provider.label}
-                    <IconPlus />
-                  </button>
-                ))}
-              </div>
-            )}
+          {accounts.data && accounts.data.accounts.length === 0 && (
+            <EmptyState icon={IconGithub} message="No accounts connected yet." />
+          )}
 
-            {accounts.isLoading && <p className="muted">Loading…</p>}
-            {accounts.isError && (
-              <p className="notice notice-error">
-                {accounts.error instanceof ApiError
-                  ? accounts.error.message
-                  : 'Could not load connected accounts.'}
-              </p>
-            )}
-
-            {accounts.data && accounts.data.accounts.length === 0 && !addingProvider && (
-              <p className="subtle">No accounts connected yet.</p>
-            )}
-
-            {accounts.data?.accounts.map((account) => (
-              <AccountRow
-                key={account.id}
-                account={account}
-                canManage={isAdmin}
-                onChanged={invalidateAccounts}
-              />
-            ))}
-          </div>
+          {accounts.data && accounts.data.accounts.length > 0 && (
+            <div className="set-list">
+              {accounts.data.accounts.map((account, index) => (
+                <AccountRow
+                  key={account.id}
+                  account={account}
+                  index={index}
+                  canManage={isAdmin}
+                  onChanged={invalidateAccounts}
+                />
+              ))}
+            </div>
+          )}
 
           {isAdmin && addingProvider && (
             <AddAccountPopup
@@ -251,6 +260,10 @@ export function Settings({
 
       {section === 'notifications' && (
         <div className="stack">
+          <PaneHeader
+            title="Notifications"
+            subtitle="A message when a scan finds new vulnerabilities or secrets, or fails."
+          />
           <NotificationsCard />
           <NotificationTemplateEditor />
         </div>
@@ -259,15 +272,9 @@ export function Settings({
       {section === 'users' && isAdmin && <UsersCard currentUserId={currentUser.id} />}
 
       {section === 'api-keys' && (
-        <div className="card stack">
-          <div className="row">
-            <IconKey />
-            <h2>API keys</h2>
-          </div>
-          <p className="subtle">
-            Support for additional provider API keys is planned but not available
-            yet.
-          </p>
+        <div className="stack">
+          <PaneHeader title="API keys" subtitle="Programmatic access to this instance." />
+          <EmptyState icon={IconKey} message="API keys are planned but not available yet." />
         </div>
       )}
     </Modal>
@@ -354,29 +361,23 @@ function NotificationsCard() {
     platforms.data?.platforms.find((p) => p.id === id)?.label ?? id;
 
   return (
-    <div className="card stack">
-      <div className="row">
-        <IconBell />
-        <h2>Notifications</h2>
-      </div>
-      <p className="subtle">
-        Get a message when a scan finds new vulnerabilities or secrets, or
-        fails outright.
-      </p>
-
-      <div className="row" style={{ gap: 8 }}>
-        {platforms.data?.platforms.map((platform) => (
-          <button
-            key={platform.id}
-            type="button"
-            className={`provider-add-btn ${addingPlatform === platform.id ? 'is-active' : ''}`}
-            onClick={() => toggleAddPlatform(platform.id)}
-          >
-            <NotificationPlatformIcon platform={platform.id} />
-            {platform.label}
-            <IconPlus />
-          </button>
-        ))}
+    <section className="set-group">
+      <div className="set-group-head">
+        <h3 className="pd-settings-title">Channels</h3>
+        <div className="set-connect">
+          {platforms.data?.platforms.map((platform) => (
+            <button
+              key={platform.id}
+              type="button"
+              className={`provider-add-btn ${addingPlatform === platform.id ? 'is-active' : ''}`}
+              onClick={() => toggleAddPlatform(platform.id)}
+            >
+              <NotificationPlatformIcon platform={platform.id} />
+              {platform.label}
+              <IconPlus />
+            </button>
+          ))}
+        </div>
       </div>
 
       {channels.isLoading && <p className="muted">Loading…</p>}
@@ -387,37 +388,41 @@ function NotificationsCard() {
             : 'Could not load notification channels.'}
         </p>
       )}
-      {channels.data && channels.data.channels.length === 0 && !addingPlatform && (
-        <p className="subtle">No channels configured yet.</p>
-      )}
 
-      {channels.data?.channels.map((channel) => (
-        <div
-          key={channel.id}
-          className="settings-row"
-          style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-3)' }}
-        >
-          <span className="row">
-            <IconTile>
-              <NotificationPlatformIcon platform={channel.platform} />
-            </IconTile>
-            <span className="stack" style={{ gap: 2 }}>
-              <strong>{channel.label ?? platformLabel(channel.platform)}</strong>
-              <span className="subtle">added {relativeTime(channel.createdAt)}</span>
-            </span>
-          </span>
-          <button
-            type="button"
-            className="icon-btn icon-btn-danger"
-            title="Remove channel"
-            aria-label={`Remove ${channel.label ?? platformLabel(channel.platform)}`}
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(channel.id)}
-          >
-            <IconTrash />
-          </button>
+      {channels.data && (
+        <div className="set-list">
+          {channels.data.channels.length === 0 && (
+            <p className="set-empty">
+              No channels yet — add Discord, Slack or a webhook above.
+            </p>
+          )}
+          {channels.data.channels.map((channel, index) => (
+            <div key={channel.id} className="set-item" style={{ '--i': index } as CSSProperties}>
+              <IconTile>
+                <NotificationPlatformIcon platform={channel.platform} />
+              </IconTile>
+              <span className="set-item-text">
+                <strong>{channel.label ?? platformLabel(channel.platform)}</strong>
+                <span className="set-item-meta">
+                  {platformLabel(channel.platform)} · added {relativeTime(channel.createdAt)}
+                </span>
+              </span>
+              <span className="set-item-actions">
+                <button
+                  type="button"
+                  className="icon-btn icon-btn-danger"
+                  title="Remove channel"
+                  aria-label={`Remove ${channel.label ?? platformLabel(channel.platform)}`}
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(channel.id)}
+                >
+                  <IconTrash />
+                </button>
+              </span>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {addingPlatform && (
         <AddChannelPopup
@@ -427,7 +432,7 @@ function NotificationsCard() {
           onCreated={invalidateChannels}
         />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -546,21 +551,21 @@ function ScanScheduleCard() {
   const data = appSettings.data;
 
   return (
-    <div className="card stack">
-      <div className="row">
-        <IconClock />
-        <h2>Scan schedule</h2>
-      </div>
-      <p className="subtle">
-        Automatically re-scan every project on this schedule, in addition to
-        manually triggered scans.
-      </p>
+    <div className="stack">
+      <PaneHeader
+        title="Scan schedule"
+        subtitle="Re-scan every project automatically, on top of manual scans."
+      />
 
       {appSettings.isLoading && <p className="muted">Loading…</p>}
 
       {data && (
-        <div className="stack" style={{ gap: 'var(--space-2)' }}>
-          <div className="row" style={{ gap: 8 }}>
+        <div className="pd-settings-card">
+          <div className="pd-setting">
+            <span className="pd-setting-text">
+              <strong>Frequency</strong>
+              <span className="subtle">One schedule for every project.</span>
+            </span>
             <Select
               value={data.scanScheduleIntervalHours}
               disabled={save.isPending}
@@ -568,16 +573,13 @@ function ScanScheduleCard() {
               options={SCHEDULE_PRESETS.map((preset) => ({ value: preset.hours, label: preset.label }))}
               onChange={(scanScheduleIntervalHours) => save.mutate({ scanScheduleIntervalHours })}
             />
-            {data.scanScheduleIntervalHours > 0 && (
-              <Select
-                value={data.scanScheduleAnchorHour}
-                disabled={save.isPending}
-                ariaLabel="Anchor hour"
-                options={HOUR_OPTIONS}
-                onChange={(scanScheduleAnchorHour) => save.mutate({ scanScheduleAnchorHour })}
-              />
-            )}
-            {data.scanScheduleIntervalHours >= 24 * 7 && (
+          </div>
+          {data.scanScheduleIntervalHours >= 24 * 7 && (
+            <div className="pd-setting">
+              <span className="pd-setting-text">
+                <strong>Day</strong>
+                <span className="subtle">Which day of the week the scan runs.</span>
+              </span>
               <Select
                 value={data.scanScheduleWeekday}
                 disabled={save.isPending}
@@ -585,17 +587,33 @@ function ScanScheduleCard() {
                 options={WEEKDAY_OPTIONS}
                 onChange={(scanScheduleWeekday) => save.mutate({ scanScheduleWeekday })}
               />
-            )}
-          </div>
-          {data.scanScheduleIntervalHours > 0 && (
-            <p className="field-hint">
-              {describeSchedule(
-                data.scanScheduleIntervalHours,
-                data.scanScheduleAnchorHour,
-                data.scanScheduleWeekday,
-              )}
-            </p>
+            </div>
           )}
+          {data.scanScheduleIntervalHours > 0 && (
+            <div className="pd-setting">
+              <span className="pd-setting-text">
+                <strong>{data.scanScheduleIntervalHours >= 24 ? 'Time' : 'Starting at'}</strong>
+                <span className="subtle">Server time.</span>
+              </span>
+              <Select
+                value={data.scanScheduleAnchorHour}
+                disabled={save.isPending}
+                ariaLabel="Anchor hour"
+                options={HOUR_OPTIONS}
+                onChange={(scanScheduleAnchorHour) => save.mutate({ scanScheduleAnchorHour })}
+              />
+            </div>
+          )}
+          <div className={`set-schedule-summary ${data.scanScheduleIntervalHours > 0 ? 'is-on' : ''}`}>
+            <IconClock />
+            {data.scanScheduleIntervalHours > 0
+              ? describeSchedule(
+                  data.scanScheduleIntervalHours,
+                  data.scanScheduleAnchorHour,
+                  data.scanScheduleWeekday,
+                )
+              : 'Automatic scans are off — projects are only scanned when you start a scan.'}
+          </div>
         </div>
       )}
 
@@ -610,10 +628,12 @@ function ScanScheduleCard() {
 
 function AccountRow({
   account,
+  index,
   canManage,
   onChanged,
 }: {
   account: GitAccount;
+  index: number;
   canManage: boolean;
   onChanged: () => void;
 }) {
@@ -645,35 +665,51 @@ function AccountRow({
   });
 
   return (
-    <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-3)' }}>
-      <div className="settings-row">
-        <span className="row">
-          <IconTile>
-            <ProviderIcon provider={account.provider} />
-          </IconTile>
-          <span className="stack" style={{ gap: 2 }}>
-            <strong>{account.label ? `${account.label} (${account.username})` : account.username}</strong>
-            <span className="subtle">
-              {account.baseUrl ? `${account.baseUrl} · ` : ''}
-              {account.scopes.length > 0 ? account.scopes.join(', ') : 'scopes unknown'} ·
-              connected {relativeTime(account.connectedAt)}
-            </span>
+    <div
+      className={`set-item-wrap ${editing || reconnecting || confirmingRemove ? 'is-open' : ''}`}
+      style={{ '--i': index } as CSSProperties}
+    >
+      <div className="set-item">
+        <IconTile>
+          <ProviderIcon provider={account.provider} />
+        </IconTile>
+        <span className="set-item-text">
+          <strong>
+            {account.label ?? account.username}
+            {account.label && <span className="set-item-sub"> {account.username}</span>}
+          </strong>
+          <span className="set-item-meta">
+            {account.baseUrl ? `${account.baseUrl} · ` : ''}
+            {account.repoOwner ? `only ${account.repoOwner} · ` : ''}
+            connected {relativeTime(account.connectedAt)}
           </span>
+          {account.scopes.length > 0 && (
+            <span className="set-scopes">
+              {account.scopes.map((scope) => (
+                <span key={scope} className="set-scope">
+                  {scope}
+                </span>
+              ))}
+            </span>
+          )}
         </span>
-        <span className="row">
-          <span className={`pill ${account.status === 'valid' ? 'pill-ok' : 'pill-critical'}`}>
+        <span className="set-item-actions">
+          <span className={`set-status ${account.status === 'valid' ? 'is-ok' : 'is-bad'}`}>
+            <span className="set-status-dot" />
             {account.status === 'valid' ? 'Connected' : 'Reconnect needed'}
           </span>
           {canManage && (
             <button
               type="button"
-              className="icon-btn"
+              className={`icon-btn ${editing ? 'is-active' : ''}`}
               title="Edit label / owner filter"
               aria-label="Edit label / owner filter"
+              aria-pressed={editing}
               onClick={() => {
                 setEditLabel(account.label ?? '');
                 setEditRepoOwner(account.repoOwner ?? '');
                 setEditing((current) => !current);
+                setReconnecting(false);
               }}
             >
               <IconFilter />
@@ -682,18 +718,20 @@ function AccountRow({
           {canManage && (
             <button
               type="button"
-              className="icon-btn"
+              className={`icon-btn ${reconnecting ? 'is-active' : ''}`}
               title={account.status === 'valid' ? 'Replace token' : 'Reconnect'}
               aria-label={account.status === 'valid' ? 'Replace token' : 'Reconnect'}
+              aria-pressed={reconnecting}
               onClick={() => {
                 setReconnecting((current) => !current);
                 setJustReconnected(null);
+                setEditing(false);
               }}
             >
               <IconKey />
             </button>
           )}
-          {canManage && !confirmingRemove && (
+          {canManage && (
             <button
               type="button"
               className="icon-btn icon-btn-danger"
@@ -704,28 +742,30 @@ function AccountRow({
               <IconTrash />
             </button>
           )}
-          {canManage && confirmingRemove && (
-            <>
-              <span className="muted">Remove?</span>
-              <button
-                type="button"
-                className="btn-danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                {remove.isPending ? 'Removing…' : 'Confirm'}
-              </button>
-              <button
-                type="button"
-                className="btn-quiet"
-                onClick={() => setConfirmingRemove(false)}
-              >
-                Cancel
-              </button>
-            </>
-          )}
         </span>
       </div>
+
+      {confirmingRemove && (
+        <div className="pd-confirm">
+          <span>
+            Remove <strong>{account.label ?? account.username}</strong>? Its projects stay, but
+            can't be scanned until another account has access.
+          </span>
+          <span className="row" style={{ gap: 'var(--space-2)' }}>
+            <button type="button" className="btn-quiet" onClick={() => setConfirmingRemove(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              {remove.isPending ? 'Removing…' : 'Yes, remove'}
+            </button>
+          </span>
+        </div>
+      )}
 
       {remove.isError && (
         <p className="notice notice-error">
@@ -736,7 +776,7 @@ function AccountRow({
       )}
 
       {editing && (
-        <div className="stack">
+        <div className="set-item-panel stack">
           <div>
             <label htmlFor={`edit-label-${account.id}`}>Label</label>
             <input
@@ -786,7 +826,7 @@ function AccountRow({
       )}
 
       {reconnecting && (
-        <div className="stack">
+        <div className="set-item-panel stack">
           {justReconnected ? (
             <>
               <p className="notice notice-info">
@@ -839,15 +879,17 @@ function UsersCard({ currentUserId }: { currentUserId: number }) {
   }
 
   return (
-    <div className="card stack">
-      <div className="row">
-        <IconUsers />
-        <h2>Users</h2>
-      </div>
-      <p className="subtle">
-        Everyone on this instance shares the same projects and git accounts.
-        Admins additionally manage connected accounts and other users.
-      </p>
+    <div className="stack">
+      <PaneHeader
+        title="Users"
+        subtitle="Everyone shares the same projects; admins also manage accounts and users."
+        actions={
+          <button type="button" className="btn-secondary set-add-btn" onClick={() => setAdding(true)}>
+            <IconPlus />
+            Add user
+          </button>
+        }
+      />
 
       {users.isLoading && <p className="muted">Loading…</p>}
       {users.isError && (
@@ -856,20 +898,19 @@ function UsersCard({ currentUserId }: { currentUserId: number }) {
         </p>
       )}
 
-      {users.data?.users.map((user) => (
-        <UserRow
-          key={user.id}
-          user={user}
-          isSelf={user.id === currentUserId}
-          onChanged={invalidateUsers}
-        />
-      ))}
-
-      <div>
-        <button type="button" className="btn-quiet" onClick={() => setAdding(true)}>
-          <IconPlus /> Add user
-        </button>
-      </div>
+      {users.data && (
+        <div className="set-list">
+          {users.data.users.map((user, index) => (
+            <UserRow
+              key={user.id}
+              user={user}
+              index={index}
+              isSelf={user.id === currentUserId}
+              onChanged={invalidateUsers}
+            />
+          ))}
+        </div>
+      )}
 
       {adding && (
         <AddUserPopup onClose={() => setAdding(false)} onCreated={invalidateUsers} />
@@ -949,10 +990,12 @@ function AddUserPopup({ onClose, onCreated }: { onClose: () => void; onCreated: 
 
 function UserRow({
   user,
+  index,
   isSelf,
   onChanged,
 }: {
   user: AppUser;
+  index: number;
   isSelf: boolean;
   onChanged: () => void;
 }) {
@@ -973,25 +1016,23 @@ function UserRow({
   });
 
   return (
-    <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-3)' }}>
-      <div className="settings-row">
-        <span className="row">
-          <IconTile>
-            <IconUser />
-          </IconTile>
-          <span className="stack" style={{ gap: 2 }}>
-            <strong>
-              {user.username}
-              {isSelf && <span className="subtle"> (you)</span>}
-            </strong>
-            <span className="subtle">
-              {user.lastLoginAt
-                ? `last signed in ${relativeTime(user.lastLoginAt)}`
-                : 'never signed in'}
-            </span>
+    <div className={`set-item-wrap ${confirmingRemove ? 'is-open' : ''}`} style={{ '--i': index } as CSSProperties}>
+      <div className="set-item">
+        <span className={`set-avatar ${user.role === 'admin' ? 'is-admin' : ''}`} aria-hidden="true">
+          {user.username.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="set-item-text">
+          <strong>
+            {user.username}
+            {isSelf && <span className="pd-tag set-you">you</span>}
+          </strong>
+          <span className="set-item-meta">
+            {user.lastLoginAt
+              ? `Last signed in ${relativeTime(user.lastLoginAt)}`
+              : 'Never signed in'}
           </span>
         </span>
-        <span className="row">
+        <span className="set-item-actions">
           <Select
             value={user.role}
             disabled={isSelf || changeRole.isPending}
@@ -999,7 +1040,8 @@ function UserRow({
             options={ROLE_OPTIONS}
             onChange={(role) => changeRole.mutate(role)}
           />
-          {!isSelf && !confirmingRemove && (
+          {isSelf && <span className="set-action-spacer" aria-hidden="true" />}
+          {!isSelf && (
             <button
               type="button"
               className="icon-btn icon-btn-danger"
@@ -1010,28 +1052,29 @@ function UserRow({
               <IconTrash />
             </button>
           )}
-          {!isSelf && confirmingRemove && (
-            <>
-              <span className="muted">Remove?</span>
-              <button
-                type="button"
-                className="btn-danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                {remove.isPending ? 'Removing…' : 'Confirm'}
-              </button>
-              <button
-                type="button"
-                className="btn-quiet"
-                onClick={() => setConfirmingRemove(false)}
-              >
-                Cancel
-              </button>
-            </>
-          )}
         </span>
       </div>
+
+      {confirmingRemove && (
+        <div className="pd-confirm">
+          <span>
+            Remove <strong>{user.username}</strong>? They can no longer sign in.
+          </span>
+          <span className="row" style={{ gap: 'var(--space-2)' }}>
+            <button type="button" className="btn-quiet" onClick={() => setConfirmingRemove(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              {remove.isPending ? 'Removing…' : 'Yes, remove'}
+            </button>
+          </span>
+        </div>
+      )}
 
       {changeRole.isError && (
         <p className="notice notice-error">

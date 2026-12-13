@@ -2278,91 +2278,7 @@ button:disabled {
 
 /* ---------- audit log timeline (sidebar categories + date-grouped feed) ---------- */
 
-.audit-search {
-  margin: 0;
-}
-
-.date-heading {
-  padding: var(--space-1) 0;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-subtle);
-}
-
-.date-heading:not(:first-child) {
-  margin-top: var(--space-2);
-}
-
-.timeline {
-  position: relative;
-  padding-left: 34px;
-}
-
-.timeline::before {
-  content: '';
-  position: absolute;
-  left: 13px;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  background: var(--border);
-}
-
-.timeline-entry {
-  position: relative;
-  padding: var(--space-2) 0;
-}
-
-.timeline-dot {
-  position: absolute;
-  left: -34px;
-  top: var(--space-2);
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-subtle);
-  flex-shrink: 0;
-}
-
-.timeline-dot svg {
-  width: 13px;
-  height: 13px;
-}
-
-.timeline-dot.is-warning {
-  border-color: var(--signal-high);
-  color: var(--signal-high);
-  background: color-mix(in srgb, var(--signal-high) 12%, var(--surface));
-}
-
-.ip-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text-subtle);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  flex-shrink: 0;
-}
-
 /* ---------- settings ---------- */
-
-.settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-2) 0;
-}
 
 .switch {
   position: relative;
@@ -4986,6 +4902,434 @@ button.pd-stat:hover .pd-stat-chevron {
   .pd-sevbar-part,
   .pd-link,
   .search-field-clear {
+    animation: none;
+  }
+}
+
+/* ---------- settings & audit log (views/Settings.tsx, views/AuditLog.tsx) ----------
+   Same card-row language as the project detail: each account, channel or
+   user is a bordered card, inline panels (edit, reconnect, confirm) open
+   inside that card rather than below a divider. */
+
+.pd-callout-info {
+  border-left-color: var(--signal-info);
+  color: var(--text-muted);
+}
+
+.pd-callout-info svg {
+  color: var(--signal-info);
+}
+
+.set-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.set-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.set-connect {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.set-connect-label {
+  margin-right: 2px;
+  color: var(--text-subtle);
+  font-size: 12.5px;
+}
+
+/* Compact pill-shaped connect buttons, matching the filter chips. */
+.set-connect .provider-add-btn {
+  height: 32px;
+  padding: 0 10px 0 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 7px;
+}
+
+.set-connect .provider-add-btn svg:first-child {
+  width: 15px;
+  height: 15px;
+}
+
+.set-connect .provider-add-btn svg:last-child {
+  width: 12px;
+  height: 12px;
+  margin-left: 0;
+}
+
+.set-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.set-empty {
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-subtle);
+  font-size: 13px;
+  text-align: center;
+}
+
+.set-item-wrap,
+.set-list > .set-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  animation: enter-up var(--dur) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 30ms);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+}
+
+.set-item-wrap:hover,
+.set-list > .set-item:hover {
+  border-color: var(--border-strong);
+}
+
+.set-item-wrap.is-open {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.set-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+}
+
+.set-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.set-item-text strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.set-item-sub {
+  color: var(--text-subtle);
+  font-weight: 400;
+}
+
+.set-item-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.set-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.set-scope {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.set-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.set-item-actions .select-trigger {
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Keeps the role select aligned on the row without a remove button. */
+.set-action-spacer {
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.icon-btn.is-active {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.set-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: var(--space-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.set-status.is-ok { color: color-mix(in srgb, var(--signal-ok) 80%, var(--text)); }
+.set-status.is-bad { color: color-mix(in srgb, var(--signal-critical) 80%, var(--text)); }
+
+.set-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.set-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.set-avatar.is-admin {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.set-you {
+  font-weight: 500;
+}
+
+.set-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.set-add-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Inline panels inside an item card (edit label, reconnect). */
+.set-item-panel {
+  padding: 14px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  animation: enter-up var(--dur) var(--ease-out);
+}
+
+.set-item-wrap > .notice {
+  margin: 0 14px 12px;
+}
+
+.set-item-wrap > .pd-confirm:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.set-schedule-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+  color: var(--text-subtle);
+  font-size: 13px;
+}
+
+.set-schedule-summary svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.set-schedule-summary.is-on {
+  background: var(--accent-subtle);
+  color: var(--text);
+}
+
+.set-schedule-summary.is-on svg {
+  color: var(--accent);
+}
+
+.pd-setting .select-trigger {
+  height: 34px;
+  padding-top: 0;
+  padding-bottom: 0;
+  min-width: 150px;
+}
+
+/* -- audit log -- */
+
+.audit-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.audit-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.audit-day .pd-section-head {
+  margin-top: 0;
+}
+
+.audit-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.audit-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  animation: enter-up var(--dur) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 18ms);
+}
+
+.audit-entry + .audit-entry {
+  border-top: 1px solid var(--border);
+}
+
+.audit-entry-icon {
+  --tone: var(--text-subtle);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.audit-entry-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.audit-entry.is-warning .audit-entry-icon {
+  background: color-mix(in srgb, var(--signal-high) 15%, transparent);
+  color: var(--signal-high);
+}
+
+.audit-entry-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.audit-entry-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.audit-entry-title strong {
+  font-weight: 600;
+}
+
+.audit-entry-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.audit-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.audit-avatar {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.audit-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-detail::before {
+  content: '·';
+  margin-right: 8px;
+}
+
+.audit-entry-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.audit-more {
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-item-wrap,
+  .set-list > .set-item,
+  .set-item-panel,
+  .audit-entry {
     animation: none;
   }
 }
