@@ -5,7 +5,7 @@
 // urgency order, so an instance nobody has organized looks exactly like it
 // did before this existed.
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Project, ProjectSection } from '@lazysentry/shared';
 import { AddSectionRow } from '../components/AddSectionRow';
@@ -166,7 +166,7 @@ export function Dashboard({
       <UpdateBanner />
 
       <div
-        className="dashboard-heading"
+        className="dashboard-heading enter"
         style={sectionWidth ? { width: sectionWidth, margin: '0 auto' } : undefined}
       >
         <div>
@@ -202,14 +202,18 @@ export function Dashboard({
 
       {!isLoading && allProjects.length > 0 && (
         <div
-          style={sectionWidth ? { width: sectionWidth, margin: '0 auto' } : undefined}
+          className="enter"
+          style={{
+            '--i': 1,
+            ...(sectionWidth ? { width: sectionWidth, margin: '0 auto' } : {}),
+          } as CSSProperties}
         >
           <FleetPulseStrip projects={allProjects} navigate={navigate} />
         </div>
       )}
 
       {isEmpty && (
-        <div className="tab-empty-state dashboard-empty-state">
+        <div className="tab-empty-state dashboard-empty-state enter">
           <span className="tab-empty-state-icon dashboard-empty-state-icon" aria-hidden="true">
             <IconFolder />
           </span>

@@ -11,6 +11,7 @@ import type { FleetPackageMatches } from '@lazysentry/shared';
 import { api, ApiError } from '../lib/api';
 import { relativeTime } from '../lib/format';
 import type { Route } from '../lib/router';
+import { useDismiss } from '../lib/use-dismiss';
 import { IconPackage, IconSearch, IconX } from './icons';
 
 /** "lodash < 4.17.21" → { name: "lodash", range: "< 4.17.21" } — one field
@@ -34,6 +35,7 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const { closing, requestClose } = useDismiss(onClose);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -46,11 +48,11 @@ export function CommandPalette({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') requestClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [requestClose]);
 
   const { name, range } = parseQuery(debounced);
 
@@ -74,9 +76,9 @@ export function CommandPalette({
 
   return (
     <div
-      className="command-palette-backdrop"
+      className={`command-palette-backdrop ${closing ? 'is-closing' : ''}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div className="command-palette" role="dialog" aria-modal="true" aria-label="Search fleet">
@@ -90,7 +92,7 @@ export function CommandPalette({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={requestClose}>
             <IconX />
           </button>
         </div>

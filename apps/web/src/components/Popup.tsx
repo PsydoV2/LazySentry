@@ -7,6 +7,7 @@
 // "add a user".
 
 import { useEffect, type ReactNode } from 'react';
+import { useDismiss } from '../lib/use-dismiss';
 import { IconX } from './icons';
 
 export function Popup({
@@ -20,6 +21,8 @@ export function Popup({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const { closing, requestClose } = useDismiss(onClose);
+
   useEffect(() => {
     // Capture phase, so this fires (and stops) before another modal's own
     // Escape handler further down the tree, which would otherwise close
@@ -27,24 +30,24 @@ export function Popup({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        requestClose();
       }
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [requestClose]);
 
   return (
     <div
-      className="dialog-backdrop"
+      className={`dialog-backdrop ${closing ? 'is-closing' : ''}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div className="dialog" role="dialog" aria-modal="true" aria-label={title}>
         <div className="dialog-header">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={requestClose}>
             <IconX />
           </button>
         </div>

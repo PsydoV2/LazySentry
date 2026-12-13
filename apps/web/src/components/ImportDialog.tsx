@@ -19,6 +19,7 @@ import {
 } from './icons';
 import { api, ApiError, type GitAccountsList, type RepositoryPage } from '../lib/api';
 import type { Route } from '../lib/router';
+import { useDismiss } from '../lib/use-dismiss';
 
 const PROVIDER_ICON: Record<string, typeof IconGithub> = {
   github: IconGithub,
@@ -57,7 +58,17 @@ export function ImportDialog({
 }) {
   const queryClient = useQueryClient();
   const [accountId, setAccountId] = useState<number | null>(null);
+  const { closing, requestClose } = useDismiss(onClose);
   const [page, setPage] = useState(1);
+
+  // Escape closes it like every other dialog in the app.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') requestClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [requestClose]);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -112,15 +123,15 @@ export function ImportDialog({
 
   return (
     <div
-      className="dialog-backdrop"
+      className={`dialog-backdrop ${closing ? 'is-closing' : ''}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div className="dialog dialog-wide" role="dialog" aria-modal="true" aria-label="Import projects">
         <div className="dialog-header">
           <h2>Import repositories</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={requestClose}>
             <IconX />
           </button>
         </div>

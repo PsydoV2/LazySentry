@@ -45,10 +45,27 @@
   --info-text: #2c5580;
 
   --shadow-float: 0 8px 28px rgb(32 30 28 / 12%);
+  /* Resting card vs. hovered card — the hover shadow is what makes a lifted
+     card read as lifted, not just moved. */
+  --shadow-card: 0 1px 2px rgb(32 30 28 / 4%);
+  --shadow-hover: 0 12px 28px -14px rgb(32 30 28 / 28%);
   --backdrop: rgb(32 30 28 / 32%);
 
   --radius: 6px;
   --radius-lg: 8px;
+
+  /* Motion tokens — the same vocabulary as the marketing site
+     (LazySentryLandingpage/app/globals.css), so the product moves the way
+     its landing page promises. Every transition and animation below draws
+     from these; no ad-hoc 0.15s values. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur: 240ms;
+  --dur-slow: 600ms;
+  /* Overlay exit — keep in sync with EXIT_MS in lib/use-dismiss.ts. */
+  --dur-exit: 160ms;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -99,6 +116,8 @@
     --info-text: #c9b8ff;
 
     --shadow-float: 0 8px 28px rgb(0 0 0 / 45%);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 30%);
+    --shadow-hover: 0 12px 28px -12px rgb(0 0 0 / 60%);
     --backdrop: rgb(0 0 0 / 55%);
   }
 }
@@ -135,6 +154,8 @@
   --info-text: #c9b8ff;
 
   --shadow-float: 0 8px 28px rgb(0 0 0 / 45%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-hover: 0 12px 28px -12px rgb(0 0 0 / 60%);
   --backdrop: rgb(0 0 0 / 55%);
 }
 
@@ -200,6 +221,12 @@ body {
   font-size: 14px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent);
+  color: #fff;
 }
 
 h1,
@@ -395,10 +422,31 @@ input[type="search"] {
   font: inherit;
 }
 
-input:focus-visible,
-button:focus-visible {
+button:focus-visible,
+[role="button"]:focus-visible,
+a:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+
+/* Text fields get a soft accent halo instead of a hard outline — reads as
+   "this is where you're typing" rather than as a selection box. */
+input[type="text"]:hover:not(:disabled):not(:focus),
+input[type="password"]:hover:not(:disabled):not(:focus),
+input[type="search"]:hover:not(:disabled):not(:focus) {
+  border-color: var(--text-subtle);
+}
+
+input[type="text"]:focus-visible,
+input[type="password"]:focus-visible,
+input[type="search"]:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.command-palette-input:focus-visible {
+  box-shadow: none;
 }
 
 /* ---------- custom select (components/Select.tsx) ----------
@@ -1260,7 +1308,9 @@ button:disabled {
   justify-content: start;
   gap: var(--space-4);
   border-radius: var(--radius-lg);
-  transition: outline-color 0.1s;
+  transition:
+    outline-color var(--dur-fast),
+    outline-offset var(--dur) var(--ease-out);
 }
 
 /* Hovering empty grid space while dragging a card — "drop here = append to
@@ -1337,7 +1387,7 @@ button:disabled {
 }
 
 .section-collapse-btn svg {
-  transition: transform 0.15s;
+  transition: transform var(--dur) var(--ease-out);
 }
 
 .section-collapse-btn.is-collapsed svg {
@@ -1402,7 +1452,11 @@ button:disabled {
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: border-color 0.15s;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
+    border-color var(--dur-fast);
 }
 
 .project-card-pin-badge {
@@ -1846,7 +1900,7 @@ button:disabled {
 .row-chevron {
   color: var(--text-subtle);
   flex-shrink: 0;
-  transition: transform 0.15s;
+  transition: transform var(--dur) var(--ease-spring);
 }
 
 .row-chevron.is-expanded {
@@ -2043,7 +2097,7 @@ button:disabled {
   inset: 0;
   background: var(--border-strong);
   border-radius: 999px;
-  transition: background 0.15s;
+  transition: background-color var(--dur) var(--ease-out);
   pointer-events: none;
 }
 
@@ -2057,7 +2111,9 @@ button:disabled {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
-  transition: transform 0.15s;
+  transition:
+    transform var(--dur) var(--ease-spring),
+    width var(--dur-fast) var(--ease-out);
 }
 
 .switch input:checked + .switch-track {
@@ -2133,7 +2189,10 @@ button:disabled {
   padding: var(--space-4) var(--space-3);
   background: var(--surface);
   border-right: 1px solid var(--border);
-  transition: width 0.15s ease, min-width 0.15s ease;
+  transition:
+    width var(--dur) var(--ease-out),
+    min-width var(--dur) var(--ease-out),
+    padding var(--dur) var(--ease-out);
 }
 
 /* Collapsed: icon rail only. Persisted in localStorage (Sidebar.tsx) so a
@@ -2730,4 +2789,657 @@ button:disabled {
   height: 8px;
   border-radius: 2px;
   flex-shrink: 0;
+}
+
+/* =====================================================================
+   Motion & micro-interactions
+   ---------------------------------------------------------------------
+   One shared vocabulary with the marketing site (same tokens, same easing,
+   same gestures): things lift a pixel on hover, give a little on press,
+   arrive from slightly below and fade, and leave faster than they came.
+   Everything is short — this is a tool people sit in all day, so motion
+   confirms what happened and never makes anyone wait for it. All of it
+   collapses under prefers-reduced-motion at the end of this section.
+   ===================================================================== */
+
+/* ---------- shared keyframes ---------- */
+
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes pop-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bar-reveal {
+  from {
+    clip-path: inset(0 100% 0 0 round 4px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 4px);
+  }
+}
+
+@keyframes scan-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- page entrances ----------
+   .enter staggers by --i (set inline), like the landing page's hero. */
+
+.enter {
+  animation: enter-up var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.login-page > *,
+.centered-page > * {
+  animation: enter-up var(--dur-slow) var(--ease-out) backwards;
+}
+
+.login-page > .panel,
+.centered-page > .panel {
+  animation-delay: 80ms;
+}
+
+/* ---------- base transitions ----------
+   Every control gets the same timing, so hover states across the app feel
+   like one system instead of a mix of instant and 150ms-linear swaps. */
+
+button,
+a,
+.select-trigger,
+.repo-row,
+.list-row,
+input[type="text"],
+input[type="password"],
+input[type="search"] {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+/* ---------- buttons ---------- */
+
+.btn-primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 12%),
+    inset 0 1px 0 rgb(255 255 255 / 18%);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 22px -8px color-mix(in srgb, var(--accent) 65%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 18%);
+}
+
+/* The landing page's soft light sweep across the primary button. */
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgb(255 255 255 / 20%) 50%,
+    transparent 70%
+  );
+  transform: translateX(-110%);
+  transition: transform 700ms var(--ease-out);
+  pointer-events: none;
+}
+
+.btn-primary:hover:not(:disabled)::after {
+  transform: translateX(110%);
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn-suppress:hover:not(:disabled),
+.provider-add-btn:hover,
+.modal-repo-link:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--signal-critical) 40%, var(--danger-border));
+}
+
+/* Icons inside buttons answer the hover too: a plus turns, an arrow nudges
+   toward where it leads, a brand mark tilts. */
+.btn-text-icon svg {
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.btn-text-icon:hover:not(:disabled) svg {
+  transform: rotate(90deg);
+}
+
+.fleet-pulse-link svg {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.fleet-pulse-link:hover svg:last-child {
+  transform: translateX(3px);
+}
+
+.fleet-pulse-link:hover svg:first-child {
+  transform: translateY(-1px);
+}
+
+.modal-repo-link svg,
+.provider-add-btn svg:first-child {
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.modal-repo-link:hover svg,
+.provider-add-btn:hover svg:first-child {
+  transform: rotate(-8deg) scale(1.12);
+}
+
+.provider-add-btn svg:last-child {
+  transition:
+    transform var(--dur) var(--ease-spring),
+    color var(--dur-fast);
+}
+
+.provider-add-btn:hover svg:last-child,
+.provider-add-btn.is-active svg:last-child {
+  color: var(--accent);
+  transform: rotate(90deg);
+}
+
+.sidebar-nav-item svg,
+.modal-nav-icon {
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.sidebar-nav-item:hover svg,
+.modal-nav-item:hover .modal-nav-icon {
+  transform: translateY(-1px) scale(1.08) rotate(-4deg);
+}
+
+.sidebar-collapse-toggle svg {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.sidebar.is-collapsed .sidebar-collapse-toggle:hover svg {
+  transform: translateX(2px);
+}
+
+.sidebar:not(.is-collapsed) .sidebar-collapse-toggle:hover svg {
+  transform: translateX(-2px);
+}
+
+/* Press: everything clickable gives a little under the pointer. Kept after
+   the hover rules (same specificity) so a pressed primary button drops its
+   hover lift instead of staying raised. Wide rows (nav items) give less, a
+   full-width row shrinking by 3% would read as a jump, not a press. */
+:is(
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .btn-suppress,
+    .btn-quiet,
+    .btn-text-icon,
+    .btn-icon-only,
+    .icon-btn,
+    .card-icon-btn,
+    .scan-btn,
+    .provider-add-btn,
+    .sidebar-collapse-toggle,
+    .theme-toggle-btn,
+    .fleet-trends-range-btn,
+    .fleet-pulse-link,
+    .select-trigger,
+    .section-name-btn
+  ):active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 80ms;
+}
+
+:is(
+    .sidebar-nav-item,
+    .modal-nav-item,
+    .account-sidebar-item,
+    .user-menu-item,
+    .select-option,
+    .fleet-search-trigger,
+    .modal-repo-link
+  ):active:not(:disabled) {
+  transform: scale(0.985);
+  transition-duration: 80ms;
+}
+
+/* ---------- segmented controls (theme toggle, trends range) ----------
+   The active segment is a raised chip, not just a recolored label. */
+
+.theme-toggle-btn.is-active,
+.fleet-trends-range-btn.is-active {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 1px var(--border);
+}
+
+.fleet-trends-range-btn:hover:not(.is-active) {
+  color: var(--text);
+}
+
+/* ---------- switch ----------
+   Spring on the thumb, and it stretches while held — the same "I've got
+   it" squish as a physical toggle. */
+
+.switch input:active:not(:disabled) + .switch-track::before {
+  width: 20px;
+}
+
+.switch input:checked:active:not(:disabled) + .switch-track::before {
+  transform: translateX(12px);
+}
+
+/* ---------- inputs ---------- */
+
+.select-trigger[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.select-chevron {
+  transition:
+    transform var(--dur) var(--ease-out),
+    color var(--dur-fast);
+}
+
+.select-trigger[aria-expanded="true"] .select-chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.fleet-search-trigger:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.fleet-search-trigger-shortcut {
+  transition:
+    border-color var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.fleet-search-trigger:hover .fleet-search-trigger-shortcut {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+}
+
+/* ---------- floating panels (select, user menu) ----------
+   Grow out of the control that opened them. */
+
+.select-dropdown,
+.user-menu-dropdown {
+  transform-origin: top left;
+  animation: pop-down 180ms var(--ease-out);
+}
+
+.user-menu-dropdown-up {
+  transform-origin: bottom left;
+  animation-name: pop-up;
+}
+
+/* ---------- dialogs ----------
+   Backdrop fades and blurs the page slightly, the dialog rises into place.
+   On close (lib/use-dismiss.ts adds .is-closing) both leave faster than
+   they arrived. */
+
+.dialog-backdrop,
+.command-palette-backdrop {
+  backdrop-filter: blur(2px);
+  animation: fade-in var(--dur) var(--ease-out);
+}
+
+.dialog,
+.command-palette {
+  animation: dialog-in 280ms var(--ease-out);
+}
+
+.dialog-backdrop.is-closing,
+.command-palette-backdrop.is-closing {
+  pointer-events: none;
+  animation: fade-out var(--dur-exit) var(--ease-in) forwards;
+}
+
+.is-closing > .dialog,
+.is-closing > .command-palette {
+  animation: dialog-out var(--dur-exit) var(--ease-in) forwards;
+}
+
+/* Switching tabs/sections inside a modal: the pane remounts (Modal's
+   paneKey) and slides in instead of snapping. */
+.modal-pane {
+  animation: enter-up var(--dur) var(--ease-out);
+}
+
+.modal-close-float,
+.dialog-header .icon-btn,
+.modal-header .icon-btn,
+.command-palette-input-row .icon-btn {
+  transition:
+    transform var(--dur) var(--ease-spring),
+    background-color var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.modal-close-float:hover,
+.dialog-header .icon-btn:hover,
+.modal-header .icon-btn:hover,
+.command-palette-input-row .icon-btn:hover {
+  transform: rotate(90deg);
+}
+
+.command-palette-row {
+  transition: background-color var(--dur-fast) var(--ease-out);
+  animation: enter-up var(--dur) var(--ease-out) backwards;
+}
+
+/* ---------- project cards ---------- */
+
+.project-drag-item {
+  animation: card-in var(--dur-slow) var(--ease-out) backwards;
+  /* Capped, so a big fleet doesn't take seconds to finish arriving. */
+  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out),
+    box-shadow var(--dur-fast);
+}
+
+.project-drag-item.is-dragging {
+  transform: scale(0.97);
+}
+
+.project-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+
+/* Pressing the card itself (not one of its buttons) presses it down. */
+.project-card:active:not(:has(button:active)) {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 80ms;
+}
+
+.project-card-repo-icon {
+  transition:
+    transform var(--dur) var(--ease-spring),
+    color var(--dur-fast),
+    background-color var(--dur-fast);
+}
+
+.project-card:hover .project-card-repo-icon {
+  color: var(--spot, var(--accent));
+  background: color-mix(in srgb, var(--spot, var(--accent)) 10%, var(--bg));
+  transform: scale(1.06) rotate(-4deg);
+}
+
+.project-card-pin-badge {
+  animation: pop-in 360ms var(--ease-spring) backwards;
+  animation-delay: 120ms;
+}
+
+.card-icon-btn svg {
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.card-icon-btn:hover:not(:disabled) svg {
+  transform: scale(1.12);
+}
+
+.card-icon-btn:hover:not(:disabled) .pin-toggle-icon {
+  transform: rotate(45deg) scale(1.12);
+}
+
+.scan-btn svg {
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.scan-btn:hover:not(:disabled):not(.scan-btn-busy) svg {
+  transform: scale(1.15);
+}
+
+/* A scan in flight pulses outward, same as the landing page's live dot. */
+.scan-btn-busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  animation: scan-ping 2.2s var(--ease-out) infinite;
+  pointer-events: none;
+}
+
+.scan-btn-busy:hover::after {
+  display: none;
+}
+
+/* ---------- spotlight surfaces ----------
+   A soft radial glow follows the pointer (lib/spotlight.ts sets --mx/--my).
+   Cards tint it with their own status color via --spot. */
+
+.spotlight {
+  isolation: isolate;
+}
+
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 0%),
+    color-mix(in srgb, var(--spot, var(--accent)) 11%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+  pointer-events: none;
+}
+
+.spotlight:hover::before {
+  opacity: 1;
+}
+
+.spotlight:hover {
+  border-color: color-mix(in srgb, var(--spot, var(--accent)) 40%, var(--border));
+}
+
+.fleet-pulse {
+  position: relative;
+}
+
+/* ---------- fleet pulse ---------- */
+
+.fleet-sparkline-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-line 1.1s var(--ease-out) 250ms forwards;
+}
+
+.fleet-pulse-sustain-bar {
+  animation: bar-reveal 900ms var(--ease-out) 200ms backwards;
+}
+
+.fleet-pulse-sustain-bar > span {
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+/* ---------- dashboard organization ---------- */
+
+.project-grid.drop-append {
+  outline-offset: 8px;
+}
+
+.project-drag-item.drop-before,
+.section-header.drop-before {
+  transition: box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.section-empty-drop {
+  transition:
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    background-color var(--dur-fast);
+}
+
+.dashboard-empty-state-icon svg {
+  animation: float-soft 6s ease-in-out infinite;
+}
+
+/* ---------- small state changes ---------- */
+
+.filter-toggle-btn.has-active-filters::after {
+  animation: pop-in 320ms var(--ease-spring);
+}
+
+.vuln-details {
+  animation: enter-up var(--dur) var(--ease-out);
+}
+
+.notice {
+  animation: enter-up var(--dur) var(--ease-out);
+}
+
+.step-dot {
+  transition:
+    background-color var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-spring);
+}
+
+.step-dot.is-active {
+  transform: scale(1.35);
+}
+
+.modal-nav-badge {
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast);
+}
+
+/* ---------- reduced motion ----------
+   Entrances, lifts and loops all go; state still changes, just instantly.
+   Spinners keep turning — they carry meaning ("still working"), not decor. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .spinner,
+  .glyph-spinner,
+  .scan-spinner,
+  .tab-loading-spinner {
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .scan-btn-busy::after,
+  .dashboard-empty-state-icon svg {
+    animation: none;
+  }
+
+  .project-card:hover,
+  .btn-primary:hover:not(:disabled) {
+    transform: none;
+  }
 }

@@ -142,6 +142,7 @@ export function ProjectDetail({
       title={project.data.name}
       onClose={onClose}
       wide
+      paneKey={tab}
       sidebar={
         <>
           <div className="modal-sidebar-head">

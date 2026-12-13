@@ -4,7 +4,7 @@
 // at-a-glance read, pills carry the breakdown, icons stand in for labels
 // wherever a glance should be enough.
 
-import type { ComponentType, MouseEvent } from 'react';
+import type { ComponentType, CSSProperties, MouseEvent } from 'react';
 import type { Project } from '@lazysentry/shared';
 import { cardStateFor, urgencyRank, type CardState } from '../lib/card-state';
 import { relativeTime } from '../lib/format';
@@ -68,7 +68,10 @@ export function ProjectCard({
 
   return (
     <div
-      className="project-card"
+      className="project-card spotlight"
+      // Pointer glow in the card's own status color; neutral (unscanned)
+      // cards fall back to the accent instead of a gray glow.
+      style={{ '--spot': accentColor.includes('border') ? 'var(--accent)' : accentColor } as CSSProperties}
       role="button"
       tabIndex={0}
       onClick={onOpen}

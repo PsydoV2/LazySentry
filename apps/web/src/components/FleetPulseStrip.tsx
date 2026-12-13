@@ -66,7 +66,7 @@ export function FleetPulseStrip({
     .join(', ');
 
   return (
-    <div className="fleet-pulse">
+    <div className="fleet-pulse spotlight">
       <div className="fleet-pulse-left">
         <div className="fleet-pulse-block">
           <span className="fleet-pulse-label">Fleet pulse</span>
@@ -83,6 +83,8 @@ export function FleetPulseStrip({
               aria-label={`${totalOpen} open findings fleet-wide`}
             >
               <polyline
+                className="fleet-sparkline-line"
+                pathLength={1}
                 points={linePath(sparklineTotals, SPARKLINE_WIDTH, SPARKLINE_HEIGHT)}
                 fill="none"
                 stroke="var(--signal-critical)"

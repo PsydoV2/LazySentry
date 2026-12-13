@@ -4,6 +4,7 @@
 // or content loading in doesn't resize the dialog around the user.
 
 import { useEffect, type ReactNode } from 'react';
+import { useDismiss } from '../lib/use-dismiss';
 import { IconX } from './icons';
 
 export function Modal({
@@ -13,6 +14,7 @@ export function Modal({
   sidebar,
   wide,
   footer,
+  paneKey,
   children,
 }: {
   title: string;
@@ -28,11 +30,17 @@ export function Modal({
    * column than a plain single-pane modal does. */
   wide?: boolean;
   footer?: ReactNode;
+  /** Identity of the content currently shown (the active tab/section). A
+   * change remounts the pane, which replays its short entrance — so
+   * switching tabs reads as a transition instead of a hard content swap. */
+  paneKey?: string;
   children: ReactNode;
 }) {
+  const { closing, requestClose } = useDismiss(onClose);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') requestClose();
     };
     document.addEventListener('keydown', onKeyDown);
     // Background scroll while a fixed-size modal is open just fights the
@@ -43,13 +51,19 @@ export function Modal({
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [onClose]);
+  }, [requestClose]);
+
+  const pane = (
+    <div key={paneKey} className="modal-pane">
+      {children}
+    </div>
+  );
 
   return (
     <div
-      className="dialog-backdrop"
+      className={`dialog-backdrop ${closing ? 'is-closing' : ''}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div
@@ -64,14 +78,14 @@ export function Modal({
               type="button"
               className="icon-btn modal-close-float"
               aria-label="Close"
-              onClick={onClose}
+              onClick={requestClose}
             >
               <IconX />
             </button>
             <div className="dialog-split">
               <div className="modal-sidebar">{sidebar}</div>
               <div className="dialog-main">
-                <div className="dialog-body">{children}</div>
+                <div className="dialog-body">{pane}</div>
               </div>
             </div>
           </>
@@ -82,11 +96,11 @@ export function Modal({
                 <h2>{title}</h2>
                 {subtitle && <span className="subtle">{subtitle}</span>}
               </div>
-              <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={requestClose}>
                 <IconX />
               </button>
             </div>
-            <div className="dialog-body">{children}</div>
+            <div className="dialog-body">{pane}</div>
           </>
         )}
 

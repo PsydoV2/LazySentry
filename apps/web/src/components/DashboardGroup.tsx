@@ -3,7 +3,7 @@
 // project — an insertion indicator on whichever card or empty space is
 // currently hovered.
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Project } from '@lazysentry/shared';
 import type { DashboardGroupKey } from '../lib/dashboard-groups';
 import type { DashboardDnd } from '../lib/dashboard-dnd';
@@ -63,10 +63,12 @@ export function DashboardGroup({
           onDragOver={dnd.overProjectGroup(groupKey)}
           onDrop={dnd.dropOnProjectGroup(groupKey)}
         >
-          {projects.map((project) => (
+          {projects.map((project, index) => (
             <div
               key={project.id}
               draggable
+              // Stagger index for the card entrance (styles.css, card-in).
+              style={{ '--i': index } as CSSProperties}
               className={[
                 'project-drag-item',
                 dnd.isDraggingProject(project.id) ? 'is-dragging' : '',

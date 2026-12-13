@@ -168,6 +168,7 @@ export function Settings({
       title="Settings"
       onClose={onClose}
       wide
+      paneKey={section}
       sidebar={
         <>
           <div className="modal-sidebar-head">

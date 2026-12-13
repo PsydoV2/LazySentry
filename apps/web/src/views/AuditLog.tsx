@@ -113,6 +113,7 @@ export function AuditLog({ onClose }: { onClose: () => void }) {
       title="Audit log"
       onClose={onClose}
       wide
+      paneKey={category}
       sidebar={
         <>
           <div className="stack" style={{ gap: 2 }}>
