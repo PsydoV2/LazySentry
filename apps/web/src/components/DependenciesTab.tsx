@@ -2,9 +2,12 @@
 // and update classification, filterable and sortable, direct vs transitive
 // visibly separated.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EmptyState } from './EmptyState';
+import { FilterChip } from './FilterChip';
+import { PaneHeader } from './PaneHeader';
+import { SearchField } from './SearchField';
 import { Select } from './Select';
 import { api, type PackageEntry, type Project, type Vulnerability } from '../lib/api';
 import {
@@ -17,8 +20,6 @@ import {
   IconAlertTriangle,
   IconBug,
   IconChevronDown,
-  IconFilter,
-  IconFilterFilled,
   IconFolder,
   IconPackage,
 } from './icons';
@@ -67,7 +68,6 @@ export function DependenciesTab({
   const [directOnly, setDirectOnly] = useState(false);
   const [vulnerableOnly, setVulnerableOnly] = useState(false);
   const [showSuppressed, setShowSuppressed] = useState(false);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [expanded, setExpanded] = useState<number | null>(null);
 
@@ -142,7 +142,15 @@ export function DependenciesTab({
     });
   }, [scopedPackages, directOnly, ecosystem, search, vulnerableOnly, vulnsFor, sortKey]);
 
-  if (packages.isLoading) return <p className="muted">Loading…</p>;
+  // Early states keep the pane header, so the tab never looks headless.
+  const bare = (content: ReactNode) => (
+    <div className="stack">
+      <PaneHeader title="Dependencies" />
+      {content}
+    </div>
+  );
+
+  if (packages.isLoading) return bare(<p className="muted">Loading…</p>);
 
   if ((packages.data ?? []).length === 0) {
     // An empty inventory means different things depending on why there is
@@ -150,23 +158,23 @@ export function DependenciesTab({
     // and looked (docs/CONCEPT.md 5.7: never claim a clean result for a scan
     // that never happened).
     if (project.lastScanId === null) {
-      return (
-        <EmptyState icon={IconFolder} message="This project has not been scanned yet." />
+      return bare(
+        <EmptyState icon={IconFolder} message="This project has not been scanned yet." />,
       );
     }
     if (project.lastScanStatus === 'failed') {
-      return (
+      return bare(
         <EmptyState
           icon={IconAlertTriangle}
           message="The last scan failed before dependencies could be scanned."
-        />
+        />,
       );
     }
-    return (
+    return bare(
       <EmptyState
         icon={IconPackage}
         message="No supported lockfiles found — dependency scanning skipped."
-      />
+      />,
     );
   }
 
@@ -181,202 +189,187 @@ export function DependenciesTab({
     (pkg) => highestSeverity(vulnsFor(pkg)) === 'critical',
   ).length;
 
+  const summary = (
+    <>
+      {filtersActive
+        ? `${rows.length} of ${scopedPackages.length} packages`
+        : `${scopedPackages.length} packages`}
+      {' · '}
+      {directCount} direct
+      {outdatedCount > 0 ? ` · ${outdatedCount} need updates` : ''}
+      {vulnerablePackages.length > 0 ? ` · ${vulnerablePackages.length} vulnerable` : ''}
+    </>
+  );
+
   return (
     <div className="stack">
+      <PaneHeader title="Dependencies" subtitle={summary} />
+
       {criticalPackageCount > 0 && (
-        <p className="notice notice-error">
-          {criticalPackageCount} package{criticalPackageCount === 1 ? '' : 's'} affected by a
+        <p className="pd-callout pd-callout-critical">
+          <IconAlertTriangle />
+          {criticalPackageCount} package{criticalPackageCount === 1 ? ' is' : 's are'} affected by a
           critical vulnerability{subproject ? ` in ${subprojectLabel(subproject)}` : ''}.
         </p>
       )}
 
-      <div className="filter-bar">
-        {isMonorepo && subprojects.data && (
-          <Select
-            value={subproject}
-            ariaLabel="Filter by project"
-            options={subprojectOptions(subprojects.data)}
-            onChange={onSubprojectChange}
+      <div className="pd-toolbar">
+        <div className="pd-toolbar-row">
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Search packages…"
           />
-        )}
-        <input
-          type="search"
-          placeholder="Filter by package name…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ maxWidth: 240 }}
-        />
-        {ecosystems.length > 1 && (
-          <Select
-            value={ecosystem}
-            ariaLabel="Filter by ecosystem"
-            options={[
-              { value: '', label: 'All ecosystems' },
-              ...ecosystems.map((eco) => ({ value: eco, label: eco })),
-            ]}
-            onChange={setEcosystem}
+          {isMonorepo && subprojects.data && (
+            <Select
+              value={subproject}
+              ariaLabel="Filter by project"
+              options={subprojectOptions(subprojects.data)}
+              onChange={onSubprojectChange}
+            />
+          )}
+          {ecosystems.length > 1 && (
+            <Select
+              value={ecosystem}
+              ariaLabel="Filter by ecosystem"
+              options={[
+                { value: '', label: 'All ecosystems' },
+                ...ecosystems.map((eco) => ({ value: eco, label: eco })),
+              ]}
+              onChange={setEcosystem}
+            />
+          )}
+        </div>
+        <div className="pd-toolbar-row">
+          <FilterChip
+            label="Vulnerable"
+            active={vulnerableOnly}
+            count={vulnerablePackages.length}
+            onToggle={() => setVulnerableOnly((v) => !v)}
           />
-        )}
-        <button
-          type="button"
-          className={`card-icon-btn filter-toggle-btn${
-            directOnly || vulnerableOnly || showSuppressed ? ' has-active-filters' : ''
-          }`}
-          title="More filters"
-          aria-label="Toggle more filters"
-          aria-pressed={moreFiltersOpen}
-          onClick={() => setMoreFiltersOpen((open) => !open)}
-        >
-          {moreFiltersOpen ? <IconFilterFilled /> : <IconFilter />}
-        </button>
-        {moreFiltersOpen && (
-          <>
-            <label className="row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                checked={directOnly}
-                onChange={(event) => setDirectOnly(event.target.checked)}
-              />
-              Direct only
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                checked={vulnerableOnly}
-                onChange={(event) => setVulnerableOnly(event.target.checked)}
-              />
-              Vulnerable only
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                checked={showSuppressed}
-                onChange={(event) => setShowSuppressed(event.target.checked)}
-              />
-              Show suppressed
-            </label>
-          </>
-        )}
-        {filtersActive && (
-          <button
-            type="button"
-            className="btn-quiet"
-            onClick={() => {
-              setSearch('');
-              setEcosystem('');
-              onSubprojectChange('');
-              setDirectOnly(false);
-              setVulnerableOnly(false);
-            }}
-          >
-            Clear filters
-          </button>
-        )}
-      </div>
-
-      <div className="table-summary subtle">
-        <span>
-          {filtersActive
-            ? `${rows.length} of ${packages.data?.length ?? 0} packages`
-            : `${packages.data?.length ?? 0} packages`}
-          {' · '}
-          {directCount} direct
-          {outdatedCount > 0 ? ` · ${outdatedCount} need updates` : ''}
-          {vulnerablePackages.length > 0 ? ` · ${vulnerablePackages.length} vulnerable` : ''}
-        </span>
+          <FilterChip
+            label="Direct"
+            active={directOnly}
+            count={directCount}
+            onToggle={() => setDirectOnly((v) => !v)}
+          />
+          <FilterChip
+            label="Show suppressed"
+            active={showSuppressed}
+            onToggle={() => setShowSuppressed((v) => !v)}
+          />
+          {filtersActive && (
+            <button
+              type="button"
+              className="pd-link"
+              onClick={() => {
+                setSearch('');
+                setEcosystem('');
+                onSubprojectChange('');
+                setDirectOnly(false);
+                setVulnerableOnly(false);
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       </div>
 
       {rows.length === 0 ? (
         <EmptyState icon={IconPackage} message="No packages match these filters." />
       ) : (
-        <div className="list">
-          <div className="data-table-header">
+        <div className="pd-table" role="table" aria-label="Packages">
+          <div className="pd-table-head" role="row">
             <SortableHeader label="Package" active={sortKey === 'name'} onClick={() => setSortKey('name')} />
             <SortableHeader
-              label="Ecosystem"
-              active={sortKey === 'ecosystem'}
-              onClick={() => setSortKey('ecosystem')}
-            />
-            <span>Installed</span>
-            <span>Latest</span>
-            <SortableHeader
-              label="Update"
+              label="Version"
               active={sortKey === 'updateType'}
               onClick={() => setSortKey('updateType')}
             />
-            <span>License</span>
+            <span role="columnheader">License</span>
             <SortableHeader
               label="Vulnerabilities"
               active={sortKey === 'vulnerabilities'}
               onClick={() => setSortKey('vulnerabilities')}
+              alignEnd
             />
           </div>
 
-          {rows.map((pkg) => {
+          {rows.map((pkg, index) => {
             const vulns = vulnsFor(pkg);
             const isExpanded = expanded === pkg.id;
-            return (
-              <div key={pkg.id}>
-                <button
-                  type="button"
-                  className="data-table-row"
-                  onClick={() => setExpanded(isExpanded ? null : pkg.id)}
-                  disabled={vulns.length === 0}
-                >
-                  <span className="table-cell-stack">
-                    <span className="table-cell-title">
-                      <span title={pkg.name}>{pkg.name}</span>
-                      {pkg.isDirect === false && (
-                        <span className="pill pill-neutral">transitive</span>
-                      )}
-                    </span>
-                    {pkg.sourceFile && (
-                      <span className="table-cell-path subtle" title={pkg.sourceFile}>
-                        {pkg.sourceFile}
+            const severity = vulns.length > 0 ? highestSeverity(vulns) : null;
+            const cells = (
+              <>
+                <span className="pd-cell-package" role="cell">
+                  <span className="pd-package-name">
+                    <span title={pkg.name}>{pkg.name}</span>
+                    {pkg.isDirect === false && <span className="pd-tag">transitive</span>}
+                  </span>
+                  <span className="pd-package-path" title={pkg.sourceFile ?? undefined}>
+                    {pkg.ecosystem}
+                    {pkg.sourceFile ? ` · ${pkg.sourceFile}` : ''}
+                  </span>
+                </span>
+                <span className="pd-cell-version" role="cell">
+                  <span className="pd-version">{pkg.versionInstalled}</span>
+                  {pkg.versionLatest && pkg.updateType !== 'none' && (
+                    <>
+                      <span className="pd-version-arrow" aria-hidden="true">→</span>
+                      <span className={`pd-version pd-update-${pkg.updateType}`} title={`${UPDATE_LABEL[pkg.updateType]} update`}>
+                        {pkg.versionLatest}
                       </span>
-                    )}
-                  </span>
-                  <span className="subtle">{pkg.ecosystem}</span>
-                  <span className="mono">{pkg.versionInstalled}</span>
-                  <span className="mono">{pkg.versionLatest ?? '—'}</span>
-                  <span>
-                    <span className={`pill ${UPDATE_PILL[pkg.updateType]}`}>
-                      <IconPackage className="pill-icon" />
-                      {UPDATE_LABEL[pkg.updateType]}
-                    </span>
-                  </span>
-                  <span className="subtle mono" title={pkg.license ?? undefined}>
-                    {pkg.license ?? '—'}
-                  </span>
-                  <span className="row" style={{ gap: 6 }}>
-                    {vulns.length > 0 ? (
-                      <>
-                        <span className={`pill ${SEVERITY_PILL[highestSeverity(vulns)]}`}>
-                          <IconBug className="pill-icon" />
-                          {vulns.length} CVE{vulns.length === 1 ? '' : 's'}
-                        </span>
-                        <IconChevronDown
-                          className={`row-chevron ${isExpanded ? 'is-expanded' : ''}`}
-                        />
-                      </>
-                    ) : (
-                      <span className="subtle">none</span>
-                    )}
-                  </span>
-                </button>
+                    </>
+                  )}
+                  {pkg.updateType === 'none' && <span className="pd-uptodate">latest</span>}
+                </span>
+                <span className="pd-cell-license" role="cell" title={pkg.license ?? undefined}>
+                  {pkg.license ?? '—'}
+                </span>
+                <span className="pd-cell-vulns" role="cell">
+                  {severity ? (
+                    <>
+                      <span className={`pill ${SEVERITY_PILL[severity]}`}>
+                        <IconBug className="pill-icon" />
+                        {vulns.length} {vulns.length === 1 ? 'CVE' : 'CVEs'}
+                      </span>
+                      <IconChevronDown className={`row-chevron ${isExpanded ? 'is-expanded' : ''}`} />
+                    </>
+                  ) : (
+                    <span className="pd-none">—</span>
+                  )}
+                </span>
+              </>
+            );
+            return (
+              <div
+                key={pkg.id}
+                className={`pd-row-group ${isExpanded ? 'is-expanded' : ''}`}
+                style={{ '--i': Math.min(index, 20) } as CSSProperties}
+              >
+                {severity ? (
+                  <button
+                    type="button"
+                    className={`pd-table-row is-clickable pd-row-${severity}`}
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpanded(isExpanded ? null : pkg.id)}
+                  >
+                    {cells}
+                  </button>
+                ) : (
+                  <div className="pd-table-row" role="row">
+                    {cells}
+                  </div>
+                )}
 
                 {isExpanded && vulns.length > 0 && (
-                  <div className="vuln-details stack">
+                  <div className="pd-vulns">
                     {vulns.map((vuln) => (
-                      <div key={vuln.id} className="vuln-detail-row">
-                        <span className={`pill ${SEVERITY_PILL[vuln.severity]}`}>
-                          {vuln.severity}
-                        </span>
-                        {vuln.suppressedAt !== null && (
-                          <span className="pill pill-neutral">suppressed</span>
-                        )}
-                        <div className="stack" style={{ gap: 2, flex: 1 }}>
-                          <span>
+                      <div key={vuln.id} className={`pd-vuln ${vuln.suppressedAt !== null ? 'is-suppressed' : ''}`}>
+                        <span className={`pill ${SEVERITY_PILL[vuln.severity]}`}>{vuln.severity}</span>
+                        <div className="pd-vuln-main">
+                          <span className="pd-vuln-title">
                             <a
                               href={`https://osv.dev/vulnerability/${encodeURIComponent(vuln.osvId)}`}
                               target="_blank"
@@ -387,13 +380,17 @@ export function DependenciesTab({
                             {vuln.aliases.length > 0 && (
                               <span className="subtle"> · {vuln.aliases.join(', ')}</span>
                             )}
+                            {vuln.suppressedAt !== null && <span className="pd-tag">suppressed</span>}
                           </span>
-                          {vuln.summary && <span className="muted">{vuln.summary}</span>}
-                          <span className="subtle">
-                            {vuln.fixedVersion
-                              ? `Fixed in ${vuln.fixedVersion}`
-                              : 'No fixed version published yet'}
-                            {isMonorepo && vuln.subprojects.length > 1 &&
+                          {vuln.summary && <span className="pd-vuln-summary">{vuln.summary}</span>}
+                          <span className="pd-vuln-meta">
+                            {vuln.fixedVersion ? (
+                              <span className="pd-fix">Fixed in {vuln.fixedVersion}</span>
+                            ) : (
+                              'No fixed version published yet'
+                            )}
+                            {isMonorepo &&
+                              vuln.subprojects.length > 1 &&
                               ` · also in ${vuln.subprojects
                                 .filter((path) => path !== pkg.subproject)
                                 .map(subprojectLabel)
@@ -430,14 +427,23 @@ function SortableHeader({
   label,
   active,
   onClick,
+  alignEnd,
 }: {
   label: string;
   active: boolean;
   onClick: () => void;
+  alignEnd?: boolean;
 }) {
   return (
-    <button type="button" className={`sort-header ${active ? 'is-active' : ''}`} onClick={onClick}>
+    <button
+      type="button"
+      role="columnheader"
+      aria-sort={active ? 'descending' : 'none'}
+      className={`sort-header ${active ? 'is-active' : ''} ${alignEnd ? 'is-end' : ''}`}
+      onClick={onClick}
+    >
       {label}
+      <IconChevronDown className="sort-header-icon" />
     </button>
   );
 }

@@ -3,17 +3,17 @@
 // trustworthy — this renders them as plain text only, never
 // dangerouslySetInnerHTML (docs/CONCEPT.md rule 7 / 6.2).
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EmptyState } from './EmptyState';
+import { FilterChip } from './FilterChip';
+import { PaneHeader } from './PaneHeader';
 import { api, type Project, type Secret } from '../lib/api';
 import { formatDateTime, shortSha } from '../lib/format';
 import { subprojectLabel, subprojectOptions, useSubprojects } from '../lib/subprojects';
 import { Select } from './Select';
 import {
   IconCheck,
-  IconFilter,
-  IconFilterFilled,
   IconFolder,
   IconKey,
   IconShieldAlert,
@@ -34,7 +34,6 @@ export function SecretsTab({
   const queryClient = useQueryClient();
   const [showResolved, setShowResolved] = useState(false);
   const [showSuppressed, setShowSuppressed] = useState(false);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
 
   const secrets = useQuery({
     queryKey: ['project', projectId, 'secrets'],
@@ -78,81 +77,81 @@ export function SecretsTab({
   ).length;
   const resolvedCount = scoped.filter((s) => s.status === 'resolved').length;
 
-  if (secrets.isLoading) return <p className="muted">Loading…</p>;
+  // Early states keep the pane header, so the tab never looks headless.
+  const bare = (content: ReactNode) => (
+    <div className="stack">
+      <PaneHeader title="Secrets" />
+      {content}
+    </div>
+  );
+
+  if (secrets.isLoading) return bare(<p className="muted">Loading…</p>);
 
   if ((secrets.data ?? []).length === 0) {
     if (project.lastScanId === null) {
-      return (
-        <EmptyState icon={IconFolder} message="This project has not been scanned yet." />
+      return bare(
+        <EmptyState icon={IconFolder} message="This project has not been scanned yet." />,
       );
     }
     if (!project.scanSecretsEnabled) {
-      return (
+      return bare(
         <EmptyState
           icon={IconKey}
           message="Secret scanning is turned off for this project (see Settings)."
-        />
+        />,
       );
     }
-    return <EmptyState icon={IconShieldCheck} message="No secrets found." />;
+    return bare(<EmptyState icon={IconShieldCheck} message="No secrets found." />);
   }
 
   return (
     <div className="stack">
+      <PaneHeader
+        title="Secrets"
+        subtitle={
+          <>
+            {openCount} open
+            {verifiedOpenCount > 0 ? ` · ${verifiedOpenCount} verified` : ''}
+            {resolvedCount > 0 ? ` · ${resolvedCount} resolved` : ''}
+          </>
+        }
+      />
+
       {verifiedOpenCount > 0 && (
-        <p className="notice notice-error">
-          {verifiedOpenCount} credential{verifiedOpenCount === 1 ? ' is' : 's are'}{' '}
-          currently active. Rotate {verifiedOpenCount === 1 ? 'it' : 'them'}{' '}
-          immediately — removing {verifiedOpenCount === 1 ? 'it' : 'them'} from the
-          code is not enough.
+        <p className="pd-callout pd-callout-critical">
+          <IconShieldAlert />
+          <span>
+            <strong>
+              {verifiedOpenCount} credential{verifiedOpenCount === 1 ? ' is' : 's are'} active.
+            </strong>{' '}
+            Rotate {verifiedOpenCount === 1 ? 'it' : 'them'} now — removing{' '}
+            {verifiedOpenCount === 1 ? 'it' : 'them'} from the code is not enough.
+          </span>
         </p>
       )}
 
-      <div className="filter-bar">
-        {isMonorepo && subprojects.data && (
-          <Select
-            value={subproject}
-            ariaLabel="Filter by project"
-            options={subprojectOptions(subprojects.data)}
-            onChange={onSubprojectChange}
+      <div className="pd-toolbar">
+        <div className="pd-toolbar-row">
+          {isMonorepo && subprojects.data && (
+            <Select
+              value={subproject}
+              ariaLabel="Filter by project"
+              options={subprojectOptions(subprojects.data)}
+              onChange={onSubprojectChange}
+            />
+          )}
+          <FilterChip
+            label="Show resolved"
+            active={showResolved}
+            count={resolvedCount}
+            onToggle={() => setShowResolved((v) => !v)}
           />
-        )}
-        <button
-          type="button"
-          className={`card-icon-btn filter-toggle-btn${
-            showResolved || showSuppressed ? ' has-active-filters' : ''
-          }`}
-          title="More filters"
-          aria-label="Toggle more filters"
-          aria-pressed={moreFiltersOpen}
-          onClick={() => setMoreFiltersOpen((open) => !open)}
-        >
-          {moreFiltersOpen ? <IconFilterFilled /> : <IconFilter />}
-        </button>
-        {moreFiltersOpen && (
-          <>
-            <label className="row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                checked={showResolved}
-                onChange={(event) => setShowResolved(event.target.checked)}
-              />
-              Show resolved findings
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                checked={showSuppressed}
-                onChange={(event) => setShowSuppressed(event.target.checked)}
-              />
-              Show suppressed
-            </label>
-          </>
-        )}
-        <span className="table-summary subtle">
-          {openCount} open{verifiedOpenCount > 0 ? ` (${verifiedOpenCount} verified)` : ''}
-          {resolvedCount > 0 ? ` · ${resolvedCount} resolved` : ''}
-        </span>
+          <FilterChip
+            label="Show suppressed"
+            active={showSuppressed}
+            onToggle={() => setShowSuppressed((v) => !v)}
+          />
+        </div>
       </div>
 
       {rows.length === 0 && (
@@ -161,86 +160,92 @@ export function SecretsTab({
           message={
             showResolved || resolvedCount === 0
               ? 'Nothing to show.'
-              : `No open secrets. ${resolvedCount} resolved finding${resolvedCount === 1 ? '' : 's'} hidden — check "Show resolved findings".`
+              : `No open secrets. ${resolvedCount} resolved finding${resolvedCount === 1 ? '' : 's'} hidden — turn on “Show resolved”.`
           }
         />
       )}
 
       {rows.length > 0 && (
-        <div className="list">
-          {rows.map((secret) => {
+        <div className="pd-findings">
+          {rows.map((secret, index) => {
             const status =
               secret.status === 'resolved'
                 ? {
                     tone: 'neutral',
                     icon: IconCheck,
-                    label: 'resolved',
+                    label: 'Resolved',
                     hint: 'No longer detected in the latest scan.',
                   }
                 : secret.isVerified
                   ? {
                       tone: 'critical',
                       icon: IconShieldAlert,
-                      label: 'verified',
+                      label: 'Verified',
                       hint: 'This credential is currently active. Rotate it immediately — removing it from the code is not enough.',
                     }
                   : {
                       tone: 'medium',
                       icon: IconKey,
-                      label: 'unverified',
+                      label: 'Unverified',
                       hint: 'No verifier available, or verification failed — review this one manually.',
                     };
             const StatusIcon = status.icon;
             return (
-              <div key={secret.id} className="list-row" style={{ alignItems: 'flex-start' }}>
-                <span className={`pill pill-${status.tone}`} title={status.hint}>
-                  <StatusIcon className="pill-icon" />
-                  {status.label}
+              <div
+                key={secret.id}
+                className={`pd-finding pd-tone-${status.tone} ${secret.suppressedAt !== null ? 'is-suppressed' : ''}`}
+                style={{ '--i': Math.min(index, 20) } as CSSProperties}
+              >
+                <span className="pd-finding-icon" title={status.hint}>
+                  <StatusIcon />
                 </span>
-                {secret.suppressedAt !== null && (
-                  <span className="pill pill-neutral">suppressed</span>
-                )}
 
-                <div className="stack" style={{ flex: 1, gap: 2 }}>
-                  <span>
+                <div className="pd-finding-main">
+                  <span className="pd-finding-title">
+                    <strong>{secret.detectorType}</strong>
+                    <span className="pd-finding-status" title={status.hint}>
+                      {status.label}
+                    </span>
+                    {secret.suppressedAt !== null && <span className="pd-tag">suppressed</span>}
                     {isMonorepo && secret.subproject && (
                       <span className="subproject-chip" title={`Found in ${subprojectLabel(secret.subproject)}`}>
                         <IconFolder aria-hidden="true" />
                         {subprojectLabel(secret.subproject)}
                       </span>
                     )}
-                    <strong>{secret.detectorType}</strong>
-                    <span className="subtle">
-                      {' '}
-                      · {secret.filePath}
-                      {secret.line !== null ? `:${secret.line}` : ''}
-                    </span>
                   </span>
-                  <span className="subtle">
-                    {shortSha(secret.commitSha)}
-                    {secret.commitAuthor ? ` · ${secret.commitAuthor}` : ''}
-                    {secret.commitDate ? ` · ${formatDateTime(secret.commitDate)}` : ''}
-                    {secret.status === 'resolved' && secret.resolvedAt
-                      ? ` · resolved ${formatDateTime(secret.resolvedAt)}`
-                      : ''}
+                  <span className="pd-finding-path" title={secret.filePath}>
+                    {secret.filePath}
+                    {secret.line !== null && <span className="subtle">:{secret.line}</span>}
+                  </span>
+                  <span className="pd-finding-meta">
+                    <span className="pd-sha">{shortSha(secret.commitSha)}</span>
+                    {secret.commitAuthor && <span>{secret.commitAuthor}</span>}
+                    {secret.commitDate && <span>{formatDateTime(secret.commitDate)}</span>}
+                    {secret.status === 'resolved' && secret.resolvedAt && (
+                      <span>resolved {formatDateTime(secret.resolvedAt)}</span>
+                    )}
                   </span>
                 </div>
 
-                <span className="mono subtle">{secret.redacted}</span>
-
-                <button
-                  type="button"
-                  className="btn-suppress"
-                  disabled={suppress.isPending}
-                  onClick={() =>
-                    suppress.mutate({
-                      secretId: secret.id,
-                      suppressed: secret.suppressedAt === null,
-                    })
-                  }
-                >
-                  {secret.suppressedAt !== null ? 'Unsuppress' : 'Suppress'}
-                </button>
+                <div className="pd-finding-side">
+                  <code className="pd-redacted" title="Redacted — the full value is never stored">
+                    {secret.redacted}
+                  </code>
+                  <button
+                    type="button"
+                    className="btn-suppress"
+                    disabled={suppress.isPending}
+                    onClick={() =>
+                      suppress.mutate({
+                        secretId: secret.id,
+                        suppressed: secret.suppressedAt === null,
+                      })
+                    }
+                  >
+                    {secret.suppressedAt !== null ? 'Unsuppress' : 'Suppress'}
+                  </button>
+                </div>
               </div>
             );
           })}

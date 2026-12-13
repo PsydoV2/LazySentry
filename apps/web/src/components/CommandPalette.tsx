@@ -17,6 +17,10 @@ import { IconPackage, IconSearch, IconX } from './icons';
 /** "lodash < 4.17.21" → { name: "lodash", range: "< 4.17.21" } — one field
  * instead of separate inputs, so a range copied straight from an advisory
  * can be pasted in whole. */
+/** One-click starting points for the empty palette — a plain name, a
+ * range pasted from an advisory, an exact pin. */
+const EXAMPLE_QUERIES = ['lodash', 'axios < 1.6.0', 'react >= 18'];
+
 function parseQuery(raw: string): { name: string; range?: string } {
   const trimmed = raw.trim();
   const spaceIndex = trimmed.search(/\s/);
@@ -97,8 +101,42 @@ export function CommandPalette({
           </button>
         </div>
 
+        {query.trim() === '' && (
+          <div className="command-palette-empty">
+            <span className="command-palette-empty-label">Try</span>
+            <div className="command-palette-examples">
+              {EXAMPLE_QUERIES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  className="command-palette-example"
+                  onClick={() => {
+                    setQuery(example);
+                    setDebounced(example);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <IconPackage />
+                  {example}
+                </button>
+              ))}
+            </div>
+            <span className="command-palette-empty-note">
+              Finds every project that has a package installed — optionally only versions in a
+              range.
+            </span>
+          </div>
+        )}
+
         {name.length > 0 && name.length < 2 && (
           <p className="command-palette-hint subtle">Keep typing…</p>
+        )}
+
+        {name.length >= 2 && !results.data && results.isFetching && (
+          <p className="command-palette-hint subtle command-palette-loading">
+            <span className="command-palette-spinner" aria-hidden="true" />
+            Searching…
+          </p>
         )}
 
         {results.isError && (

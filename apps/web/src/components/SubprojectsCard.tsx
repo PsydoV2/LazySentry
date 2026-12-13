@@ -29,19 +29,19 @@ export function SubprojectsCard({
   onOpen: (path: string, tab: 'dependencies' | 'secrets') => void;
 }) {
   return (
-    <div className="stack">
-      <div className="spread">
-        <h2>Projects in this repository</h2>
+    <section className="stack" style={{ gap: 'var(--space-2)' }}>
+      <div className="pd-section-head">
+        <h3>Projects in this repository</h3>
         <span className="subtle">{subprojects.length} lockfile directories</span>
       </div>
-      <div className="list">
+      <div className="pd-subprojects">
         {subprojects.map((sp, index) => {
           const vulnTotal = SEVERITY_ORDER.reduce((sum, s) => sum + sp.openVulnerabilities[s], 0);
           const clean = vulnTotal === 0 && sp.openSecrets === 0;
           return (
             <div
               key={sp.path}
-              className="list-row subproject-row"
+              className="subproject-row"
               style={{ '--i': index } as CSSProperties}
             >
               <button
@@ -94,6 +94,6 @@ export function SubprojectsCard({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
