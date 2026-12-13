@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "LazySentry",
+  "short_name": "LazySentry",
+  "description": "Self-hosted security & maintenance dashboard for your repositories.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#16161a",
+  "background_color": "#16161a",
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
