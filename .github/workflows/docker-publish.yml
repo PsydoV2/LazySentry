@@ -3,18 +3,26 @@ name: Publish Docker image
 # Builds the image (docs/CONCEPT.md 0.2, 3.2) and pushes it to GHCR so
 # `docker-compose.yml` can be used standalone — no repo checkout needed
 # (README.md "Getting started (Docker)"). The `test` job runs on every push
-# to main as plain CI; the `publish` job — the actual multi-arch Docker
-# build — only runs on a `vX.Y.Z` release tag (release.sh/release.ps1),
-# not on every commit to main.
+# to main and every pull request as plain CI; the `publish` job — the actual
+# multi-arch Docker build — only runs on a `vX.Y.Z` release tag
+# (script/release.sh / script/release.ps1), not on every commit to main, and
+# the `release` job then creates the GitHub release for that tag.
 
 on:
   push:
     branches: [main]
     tags: ["v*.*.*"]
+  pull_request:
 
+# Least privilege by default — each job below asks only for what it needs.
 permissions:
   contents: read
-  packages: write
+
+# A newer push to the same branch/PR supersedes a still-running CI run.
+# Tag runs (releases) are never cancelled — each tag gets its own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   test:
@@ -31,6 +39,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      # Catches a broken production build (e.g. Vite) on every push, not
+      # only once a release tag reaches the Docker build.
+      - run: pnpm build
 
   publish:
     needs: test
@@ -38,6 +49,9 @@ jobs:
     # just ran the test job above and stops there.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -73,3 +87,24 @@ jobs:
           build-args: APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  release:
+    needs: publish
+    # Only after the image is actually published, so a release on the
+    # Releases page always has a pullable image behind it.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release create "$TAG" \
+            --repo "$REPO" \
+            --title "$TAG" \
+            --generate-notes \
+            --verify-tag

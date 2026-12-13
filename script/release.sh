@@ -2,9 +2,10 @@
 # Cuts a release: bumps every workspace package.json to the given version,
 # commits, tags vX.Y.Z, and (after confirmation) pushes both — which is what
 # triggers .github/workflows/docker-publish.yml to build and push the
-# tagged image to GHCR.
+# tagged image to GHCR and then create the GitHub release.
 #
-# Usage: ./release.sh 1.2.3   (Git Bash on Windows, or any POSIX shell)
+# Usage: script/release.sh 1.2.3   (Git Bash on Windows, or any POSIX shell;
+# works from any directory — it always runs against the repo root)
 
 set -euo pipefail
 
@@ -14,7 +15,8 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The script lives in script/, the package.json files one level up.
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -55,7 +57,8 @@ git commit -m "chore: bump version to $version"
 git tag -a "v$version" -m "v$version"
 
 echo
-echo "Committed and tagged v$version locally. Pushing triggers the Docker publish workflow."
+echo "Committed and tagged v$version locally. Pushing triggers the Docker publish workflow,"
+echo "which builds the image and then creates the GitHub release."
 read -r -p "Push origin main + v$version now? [y/N] " confirm
 if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
   echo "Not pushed. To undo: git reset --hard HEAD~1 && git tag -d v$version"

@@ -1,9 +1,10 @@
 # Cuts a release: bumps every workspace package.json to the given version,
 # commits, tags vX.Y.Z, and (after confirmation) pushes both - which is what
 # triggers .github/workflows/docker-publish.yml to build and push the
-# tagged image to GHCR.
+# tagged image to GHCR and then create the GitHub release.
 #
-# Usage: .\release.ps1 1.2.3
+# Usage: .\script\release.ps1 1.2.3   (works from any directory - it always
+# runs against the repo root)
 
 param(
     [Parameter(Mandatory = $true)]
@@ -13,11 +14,12 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    Write-Error "Usage: .\release.ps1 X.Y.Z"
+    Write-Error "Usage: .\script\release.ps1 X.Y.Z"
     exit 1
 }
 
-$repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+# The script lives in script\, the package.json files one level up.
+$repoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $repoRoot
 
 $status = git status --porcelain
@@ -64,7 +66,8 @@ git commit -m "chore: bump version to $Version"
 git tag -a "v$Version" -m "v$Version"
 
 Write-Host ""
-Write-Host "Committed and tagged v$Version locally. Pushing triggers the Docker publish workflow."
+Write-Host "Committed and tagged v$Version locally. Pushing triggers the Docker publish workflow,"
+Write-Host "which builds the image and then creates the GitHub release."
 $confirm = Read-Host "Push origin main + v$Version now? [y/N]"
 if ($confirm -ne "y" -and $confirm -ne "Y") {
     Write-Host "Not pushed. To undo: git reset --hard HEAD~1; git tag -d v$Version"
